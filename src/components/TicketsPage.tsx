@@ -292,6 +292,16 @@ const formatTimer = (seconds: number) => {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 };
 
+/** Ensures email contains `@` and a valid domain; returns "Add a valid email" otherwise */
+const validateEmailWithAt = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return 'Add a valid email';
+  if (!trimmed.includes('@') || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return 'Add a valid email';
+  }
+  return null;
+};
+
 const PoweredByVespar: React.FC = () => (
   <div className="pt-5 pb-2 flex flex-col items-center justify-center select-none">
     <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400 mb-1">
@@ -560,6 +570,14 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         );
         return;
       }
+      const emailError = validateEmailWithAt(data.email);
+      if (emailError) {
+        setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
+        setValidationError(
+          `${emailError} for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`
+        );
+        return;
+      }
       const phoneError = validateTenDigitMobile(data.phone);
       if (phoneError) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
@@ -567,6 +585,16 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
           `${phoneError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
         );
         return;
+      }
+      if (slot.kind === 'couple' && data?.partnerEmail?.trim()) {
+        const partnerEmailErr = validateEmailWithAt(data.partnerEmail);
+        if (partnerEmailErr) {
+          setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
+          setValidationError(
+            `${partnerEmailErr} for Guest 2 (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
+          );
+          return;
+        }
       }
       if (slot.kind === 'couple' && !data?.partnerName?.trim()) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
@@ -579,6 +607,11 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
     if (customBuyerEnabled) {
       if (!buyerDetails.fullName.trim() || !buyerDetails.email.trim()) {
         setValidationError('Please enter Buyer Name and Email Address for invoice delivery.');
+        return;
+      }
+      const buyerEmailError = validateEmailWithAt(buyerDetails.email);
+      if (buyerEmailError) {
+        setValidationError(`${buyerEmailError} for Buyer Details.`);
         return;
       }
       if (buyerDetails.phone.trim()) {
@@ -1447,15 +1480,35 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                               <label className="block text-xs font-medium text-slate-700 mb-1.5">
                                 Email Address<span className="text-red-500">*</span>
                               </label>
-                              <input
-                                type="email"
-                                value={data.email}
-                                onChange={(e) =>
-                                  handleAttendeeFieldChange(slot.key, 'email', e.target.value)
-                                }
-                                placeholder="name@college.edu"
-                                className="w-full h-10 px-3.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none transition-colors"
-                              />
+                              {(() => {
+                                const emailErr =
+                                  data.email.trim() || detailsAttempted
+                                    ? validateEmailWithAt(data.email)
+                                    : null;
+                                return (
+                                  <>
+                                    <input
+                                      type="email"
+                                      value={data.email}
+                                      onChange={(e) =>
+                                        handleAttendeeFieldChange(slot.key, 'email', e.target.value)
+                                      }
+                                      placeholder="name@college.edu"
+                                      className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors ${
+                                        emailErr
+                                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
+                                          : 'border-slate-300 focus:border-slate-900'
+                                      }`}
+                                    />
+                                    {emailErr && (
+                                      <p className="mt-1 text-[11px] font-medium text-red-600 flex items-center gap-1">
+                                        <AlertCircle className="w-3 h-3 shrink-0" />
+                                        <span>{emailErr}</span>
+                                      </p>
+                                    )}
+                                  </>
+                                );
+                              })()}
                             </div>
                             <div>
                               <label className="block text-xs font-medium text-slate-700 mb-1.5">
@@ -1535,19 +1588,38 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                                   Guest 2 Email (Optional)
                                 </label>
-                                <input
-                                  type="email"
-                                  value={data.partnerEmail || ''}
-                                  onChange={(e) =>
-                                    handleAttendeeFieldChange(
-                                      slot.key,
-                                      'partnerEmail',
-                                      e.target.value
-                                    )
-                                  }
-                                  placeholder="partner@college.edu"
-                                  className="w-full h-10 px-3.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none transition-colors"
-                                />
+                                {(() => {
+                                  const partnerEmailErr = data.partnerEmail?.trim()
+                                    ? validateEmailWithAt(data.partnerEmail)
+                                    : null;
+                                  return (
+                                    <>
+                                      <input
+                                        type="email"
+                                        value={data.partnerEmail || ''}
+                                        onChange={(e) =>
+                                          handleAttendeeFieldChange(
+                                            slot.key,
+                                            'partnerEmail',
+                                            e.target.value
+                                          )
+                                        }
+                                        placeholder="partner@college.edu"
+                                        className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors ${
+                                          partnerEmailErr
+                                            ? 'border-red-400 bg-red-50/30 focus:border-red-500'
+                                            : 'border-slate-300 focus:border-slate-900'
+                                        }`}
+                                      />
+                                      {partnerEmailErr && (
+                                        <p className="mt-1 text-[11px] font-medium text-red-600 flex items-center gap-1">
+                                          <AlertCircle className="w-3 h-3 shrink-0" />
+                                          <span>{partnerEmailErr}</span>
+                                        </p>
+                                      )}
+                                    </>
+                                  );
+                                })()}
                               </div>
                             </div>
                           )}
@@ -1651,15 +1723,36 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         <label className="block text-xs font-medium text-slate-700 mb-1">
                           Buyer Email<span className="text-red-500">*</span>
                         </label>
-                        <input
-                          type="email"
-                          value={buyerDetails.email}
-                          onChange={(e) =>
-                            setBuyerDetails((p) => ({ ...p, email: e.target.value }))
-                          }
-                          placeholder="Email Address"
-                          className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs sm:text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-                        />
+                        {(() => {
+                          const buyerEmailErr =
+                            buyerDetails.email.trim() || detailsAttempted
+                              ? validateEmailWithAt(buyerDetails.email)
+                              : null;
+                          return (
+                            <>
+                              <input
+                                type="email"
+                                value={buyerDetails.email}
+                                onChange={(e) => {
+                                  setValidationError(null);
+                                  setBuyerDetails((p) => ({ ...p, email: e.target.value }));
+                                }}
+                                placeholder="Email Address"
+                                className={`w-full h-9 px-3 rounded-lg border text-xs sm:text-sm text-slate-900 focus:outline-none ${
+                                  buyerEmailErr
+                                    ? 'border-red-400 bg-red-50/30 focus:border-red-500'
+                                    : 'border-slate-300 focus:border-slate-900'
+                                }`}
+                              />
+                              {buyerEmailErr && (
+                                <p className="mt-1 text-[11px] font-medium text-red-600 flex items-center gap-1">
+                                  <AlertCircle className="w-3 h-3 shrink-0" />
+                                  <span>{buyerEmailErr}</span>
+                                </p>
+                              )}
+                            </>
+                          );
+                        })()}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">
