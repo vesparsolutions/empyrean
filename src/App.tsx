@@ -16,6 +16,28 @@ import { AdminPage } from './components/AdminPage';
 import { ScannerPage } from './components/ScannerPage';
 import { updateDocumentSEO } from './utils/seo';
 
+function getTodayMidnightMs(): number {
+  const target = new Date();
+  target.setHours(24, 0, 0, 0);
+  return target.getTime();
+}
+
+function getCountdownParts(targetMs: number, nowMs: number) {
+  const diff = Math.max(0, targetMs - nowMs);
+  const totalSeconds = Math.floor(diff / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return [
+    { value: pad(days), label: 'DAYS' },
+    { value: pad(hours), label: 'HRS' },
+    { value: pad(minutes), label: 'MIN' },
+    { value: pad(seconds), label: 'SEC' },
+  ];
+}
+
 export function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedTier, setSelectedTier] = useState<string>('Gold All-Access Pass');
@@ -39,6 +61,8 @@ export function App() {
       hash === '#partners';
     return !isSubRoute;
   });
+  const [midnightTargetMs] = useState<number>(() => getTodayMidnightMs());
+  const [popupNowMs, setPopupNowMs] = useState<number>(() => Date.now());
   const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'tickets' | 'admin' | 'scanner'>(() => {
     if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname;
@@ -65,6 +89,15 @@ export function App() {
     mediaQuery.addEventListener('change', handleChange);
     return () => mediaQuery.removeEventListener('change', handleChange);
   }, []);
+
+  // Tick popup countdown once per second while the announcement popup is open
+  useEffect(() => {
+    if (!welcomePopupOpen || currentPage !== 'home') return;
+    const id = window.setInterval(() => {
+      setPopupNowMs(Date.now());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [welcomePopupOpen, currentPage]);
 
   // Synchronize document SEO (title, description, canonical, OG, Twitter) on route/modal changes
   useEffect(() => {
@@ -357,50 +390,103 @@ export function App() {
       />
 
       {/* 6. Welcome Poster Popup on Landing */}
-      {welcomePopupOpen && currentPage === 'home' && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Empyrean 2026 Announcement"
-          onClick={() => setWelcomePopupOpen(false)}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#071026]/80 backdrop-blur-sm animate-fadeIn"
-        >
+      {welcomePopupOpen && currentPage === 'home' && (() => {
+        const countdownParts = getCountdownParts(midnightTargetMs, popupNowMs);
+        // Exact horizontal bounds (%) of the 4 yellow-outlined squares in welcome-popup.webp (656x1024)
+        const boxSpecs = [
+          { left: '21.95%', width: '12.27%' },
+          { left: '37.88%', width: '10.97%' },
+          { left: '52.29%', width: '10.97%' },
+          { left: '66.84%', width: '11.06%' },
+        ];
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-[92vw] max-h-[88vh] animate-scaleUp"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Empyrean 2026 Announcement"
+            onClick={() => setWelcomePopupOpen(false)}
+            className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#071026]/80 backdrop-blur-sm animate-fadeIn"
           >
-            <button
-              type="button"
-              onClick={() => setWelcomePopupOpen(false)}
-              aria-label="Close announcement popup"
-              className="absolute top-3 right-3 z-10 w-9 h-9 rounded-full bg-black/75 hover:bg-black text-white border border-white/25 flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <img
-              src="/hero/welcome-popup.jpg"
-              alt="IIM Jammu brings you to Empyrean - An Era Reimagined - 17 to 19 December"
-              className="block max-h-[82vh] max-w-[90vw] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-[#f8c12c]/35 select-none"
-            />
-            <a
-              href="/tickets"
-              onClick={(e) => {
-                e.preventDefault();
-                setWelcomePopupOpen(false);
-                handleOpenRegistration();
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative animate-scaleUp"
+              style={{
+                width: 'min(90vw, calc(85vh * 656 / 1024))',
+                containerType: 'inline-size',
               }}
-              aria-label="Register for Empyrean 2026"
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 inline-flex items-center justify-center transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer"
             >
+              <button
+                type="button"
+                onClick={() => setWelcomePopupOpen(false)}
+                aria-label="Close announcement popup"
+                className="absolute top-3 right-3 z-20 w-9 h-9 rounded-full bg-black/75 hover:bg-black text-white border border-white/25 flex items-center justify-center shadow-lg transition-transform hover:scale-105 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
               <img
-                src="/register.png"
-                alt="Register Now"
-                className="h-[72px] sm:h-[88px] w-auto object-contain select-none drop-shadow-[0_6px_18px_rgba(0,0,0,0.7)]"
+                src="/hero/welcome-popup.webp"
+                alt="IIM Jammu brings you to Empyrean - An Era Reimagined - Early Bird Passes Ending Today"
+                className="block w-full h-auto object-contain rounded-2xl shadow-2xl border border-[#f8c12c]/35 select-none"
               />
-            </a>
+
+              {/* Live Countdown to Today Midnight aligned into the 4 poster squares */}
+              {countdownParts.map((part, idx) => (
+                <div
+                  key={part.label}
+                  aria-label={`${part.value} ${part.label}`}
+                  className="pointer-events-none absolute z-10 flex flex-col items-center justify-center leading-none select-none"
+                  style={{
+                    left: boxSpecs[idx].left,
+                    width: boxSpecs[idx].width,
+                    top: 'calc(59.7% + 15px)',
+                    height: '10.5%',
+                  }}
+                >
+                  <span
+                    className="font-bold tabular-nums text-[#5a120d]"
+                    style={{
+                      fontSize: 'clamp(14px, 5.4cqw, 28px)',
+                      textShadow: '0 1px 0 rgba(255,235,175,0.55)',
+                    }}
+                  >
+                    {part.value}
+                  </span>
+                  <span
+                    className="font-bold tracking-wider text-[#6e1a13]/85 mt-0.5"
+                    style={{ fontSize: 'clamp(6px, 1.8cqw, 10px)' }}
+                  >
+                    {part.label}
+                  </span>
+                </div>
+              ))}
+
+              {/* Register Button aligned in place of the red plaque */}
+              <a
+                href="/tickets"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setWelcomePopupOpen(false);
+                  handleOpenRegistration();
+                }}
+                aria-label="Register for Empyrean 2026"
+                className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 inline-flex items-center justify-center transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+                style={{
+                  top: 'calc(80.42% - 15px)',
+                  width: '54%',
+                }}
+              >
+                <img
+                  src="/register.png"
+                  alt="Register Now"
+                  className="w-full h-auto object-contain select-none drop-shadow-[0_6px_16px_rgba(0,0,0,0.45)]"
+                />
+              </a>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
