@@ -100,18 +100,6 @@ interface AttendeeDetails {
 
 const FALLBACK_FEST_TICKETS: TicketTier[] = [
   {
-    id: '7',
-    kind: 'standard',
-    name: 'Early Birds',
-    tag: 'Early Bird Offer • Full 3-Day Access',
-    description:
-      'Limited-time early bird pass with full access across all 3 days of Empyrean 2026 — valid before 1st Dec.',
-    price: 699,
-    passesPerUnit: 1,
-    maxPerOrder: 5,
-    isEarlyBird: true,
-  },
-  {
     id: '1',
     kind: 'standard',
     name: 'All Days (All-Access Pass)',
@@ -414,6 +402,11 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [step, bookingSuccessOpen]);
+
+  const visibleTickets = useMemo(
+    () => tickets.filter((t) => !t.isEarlyBird),
+    [tickets]
+  );
 
   // Selected tickets summary
   const selectedItems = useMemo(() => {
@@ -879,7 +872,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           <div className="h-5 w-24 bg-slate-200 rounded mt-3" />
                         </div>
                       ))
-                    : tickets.map((ticket) => renderPassCard(ticket, 'overview'))}
+                    : visibleTickets.map((ticket) => renderPassCard(ticket, 'overview'))}
                 </div>
               </section>
             </div>
@@ -1363,7 +1356,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         <div className="h-5 w-24 bg-slate-200 rounded mt-3" />
                       </div>
                     ))
-                  : tickets.map((ticket) => renderPassCard(ticket, 'selector'))}
+                  : visibleTickets.map((ticket) => renderPassCard(ticket, 'selector'))}
               </div>
             )}
 
