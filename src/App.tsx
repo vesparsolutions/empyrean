@@ -14,6 +14,7 @@ import { LegalModal, type LegalTab } from './components/LegalModal';
 import { TicketsPage } from './components/TicketsPage';
 import { AdminPage } from './components/AdminPage';
 import { ScannerPage } from './components/ScannerPage';
+import { HelpdeskPage } from './components/HelpdeskPage';
 import { updateDocumentSEO } from './utils/seo';
 
 export function App() {
@@ -35,14 +36,18 @@ export function App() {
       path === '/tickets' ||
       path.startsWith('/tickets/') ||
       hash === '#tickets' ||
+      path === '/helpdesk' ||
+      path.startsWith('/helpdesk/') ||
+      hash === '#helpdesk' ||
       path === '/partners' ||
       hash === '#partners';
     return !isSubRoute;
   });
-  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'tickets' | 'admin' | 'scanner'>(() => {
+  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'helpdesk'>(() => {
     if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname;
     const hash = window.location.hash;
+    if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') return 'helpdesk';
     if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') return 'scanner';
     if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
     if (path === '/tickets' || path.startsWith('/tickets/') || hash === '#tickets') return 'tickets';
@@ -80,6 +85,8 @@ export function App() {
       updateDocumentSEO('admin');
     } else if (currentPage === 'scanner') {
       updateDocumentSEO('scanner');
+    } else if (currentPage === 'helpdesk') {
+      updateDocumentSEO('helpdesk');
     } else {
       updateDocumentSEO('home');
     }
@@ -91,7 +98,9 @@ export function App() {
       const path = window.location.pathname;
       const hash = window.location.hash;
 
-      if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') {
+      if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') {
+        setCurrentPage('helpdesk');
+      } else if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') {
         setCurrentPage('scanner');
       } else if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') {
         setCurrentPage('admin');
@@ -131,6 +140,8 @@ export function App() {
         ? '/admin'
         : currentPage === 'scanner'
         ? '/scanner'
+        : currentPage === 'helpdesk'
+        ? '/helpdesk'
         : '/';
     if (window.location.pathname === '/privacy' || window.location.pathname === '/terms') {
       window.history.pushState(null, '', targetPath);
@@ -159,8 +170,14 @@ export function App() {
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleNavigate = (page: 'home' | 'partners' | 'tickets' | 'admin' | 'scanner', section?: string) => {
-    if (page === 'scanner') {
+  const handleNavigate = (page: 'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
+    if (page === 'helpdesk') {
+      if (window.location.pathname !== '/helpdesk') {
+        window.history.pushState(null, '', '/helpdesk');
+      }
+      setCurrentPage('helpdesk');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (page === 'scanner') {
       if (window.location.pathname !== '/scanner') {
         window.history.pushState(null, '', '/scanner');
       }
@@ -220,7 +237,11 @@ export function App() {
     }
   };
 
-  const isUtilityPage = currentPage === 'tickets' || currentPage === 'admin' || currentPage === 'scanner';
+  const isUtilityPage =
+    currentPage === 'tickets' ||
+    currentPage === 'admin' ||
+    currentPage === 'scanner' ||
+    currentPage === 'helpdesk';
 
   return (
     <div
@@ -234,7 +255,7 @@ export function App() {
     >
       {/* Main Experience: Direct Instant Load with No Preloader Screen */}
       <main id="main-content" className="relative w-full">
-        {/* Persistent Festival Navbar: Hidden on dedicated /tickets, /admin & /scanner views */}
+        {/* Persistent Festival Navbar: Hidden on dedicated /tickets, /admin, /scanner & /helpdesk views */}
         {!isUtilityPage && (
           <FestivalNavbar
             progress={heroProgress}
@@ -246,8 +267,13 @@ export function App() {
           />
         )}
 
-        {/* DEDICATED GATE QR SCANNER VIEW (/scanner) */}
-        {currentPage === 'scanner' ? (
+        {/* DEDICATED CAMPUS QR HELPDESK VIEW (/helpdesk) */}
+        {currentPage === 'helpdesk' ? (
+          <HelpdeskPage
+            onOpenTickets={() => handleNavigate('tickets')}
+            onBackToHome={() => handleNavigate('home', 'top')}
+          />
+        ) : currentPage === 'scanner' ? (
           <ScannerPage
             onOpenAdmin={() => handleNavigate('admin')}
             onBackToTickets={() => handleNavigate('tickets')}

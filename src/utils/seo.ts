@@ -47,10 +47,16 @@ export const SEO_CONFIG: Record<string, PageSEO> = {
     description: 'Festival gate QR scanner for Empyrean 2026 entry verification.',
     canonical: 'https://empyreanfest.com/scanner',
   },
+  helpdesk: {
+    title: 'Campus Helpdesk | Empyrean - IIM Jammu',
+    description:
+      'Live campus QR helpdesk for Empyrean 2026 at IIM Jammu — nearby events, 3-day schedule, lost & found, FAQs, announcements, and emergency contacts.',
+    canonical: 'https://empyreanfest.com/helpdesk',
+  },
 };
 
 export function updateDocumentSEO(
-  page: 'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'privacy' | 'terms'
+  page: 'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'helpdesk' | 'privacy' | 'terms'
 ) {
   if (typeof document === 'undefined') return;
   const config = SEO_CONFIG[page] || SEO_CONFIG.home;

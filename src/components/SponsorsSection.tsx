@@ -84,6 +84,13 @@ export const SPONSORS_LIST: SponsorLogoItem[] = [
     category: 'Official Food & Beverage Partner',
     logoClassName: 'h-8 sm:h-10 md:h-11 max-w-[150px] sm:max-w-[175px] md:max-w-[190px]',
   },
+  {
+    id: 'alfresco-jagti',
+    name: 'Alfresco Jagti',
+    logo: '/sponsors/alfresco.webp',
+    category: 'Dining & Hospitality Partner',
+    logoClassName: 'h-10 sm:h-12 md:h-14 max-w-[160px] sm:max-w-[190px] md:max-w-[215px] rounded-md',
+  },
 ];
 
 export const SponsorsSection: React.FC<SponsorsSectionProps> = ({

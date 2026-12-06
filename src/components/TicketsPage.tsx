@@ -54,25 +54,6 @@ interface TicketTier {
   isEarlyBird?: boolean;
 }
 
-const EARLY_BIRD_DEADLINE_MS = new Date('2026-12-01T00:00:00+05:30').getTime();
-
-function formatEarlyBirdCountdown(nowMs: number): { expired: boolean; text: string } {
-  const diff = EARLY_BIRD_DEADLINE_MS - nowMs;
-  if (diff <= 0) {
-    return { expired: true, text: 'Ends Nov 30 Midnight' };
-  }
-  const totalSeconds = Math.floor(diff / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return {
-    expired: false,
-    text: `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s left`,
-  };
-}
-
 interface AttendeeSlot {
   key: string;
   ticketId: string;
@@ -174,7 +155,7 @@ function mapSupabaseTicketRow(row: SupabaseTicketRow): TicketTier {
       name: title,
       tag: 'Early Bird Offer • Full 3-Day Access',
       description:
-        'Limited-time early bird pass with full access across all 3 days of Empyrean 2026 — valid before 1st Dec.',
+        'Limited-time early bird pass with full access across all 3 days of Empyrean 2026.',
       price,
       passesPerUnit: 1,
       maxPerOrder: 5,
@@ -355,16 +336,6 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   const [statusLoading, setStatusLoading] = useState<boolean>(false);
   const [statusResult, setStatusResult] = useState<TicketStatusLookupResult | null>(null);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState<boolean>(false);
-  const [earlyBirdNowMs, setEarlyBirdNowMs] = useState<number>(() => Date.now());
-
-  // Live 1-second ticker for Early Birds countdown (till Nov 30 midnight / before Dec 1)
-  useEffect(() => {
-    if (step !== 'overview' && step !== 'tickets') return;
-    const interval = window.setInterval(() => {
-      setEarlyBirdNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [step]);
 
   // Fetch ticket types and pricing live from Supabase `tickets` table
   useEffect(() => {
@@ -410,7 +381,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
   // Selected tickets summary
   const selectedItems = useMemo(() => {
-    return tickets
+    return visibleTickets
       .filter((t) => (quantities[t.id] || 0) > 0)
       .map((t) => ({
         ...t,
@@ -418,7 +389,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         totalPasses: (quantities[t.id] || 0) * t.passesPerUnit,
         lineTotal: t.price * (quantities[t.id] || 0),
       }));
-  }, [tickets, quantities]);
+  }, [visibleTickets, quantities]);
 
   const totalCount = useMemo(
     () => selectedItems.reduce((acc, item) => acc + item.qty, 0),
@@ -700,7 +671,6 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
     const qty = quantities[ticket.id] || 0;
     const isSelected = mode === 'selector' && qty > 0;
     const isEarly = Boolean(ticket.isEarlyBird);
-    const countdown = isEarly ? formatEarlyBirdCountdown(earlyBirdNowMs) : null;
 
     return (
       <div
@@ -718,13 +688,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         <div className="flex items-start justify-between gap-3">
           <h3 className="text-base font-bold text-slate-900">{ticket.name}</h3>
 
-          {countdown && (
-            <span
-              className="inline-flex items-center gap-1.5 bg-amber-100/90 text-amber-900 border border-amber-300/80 rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums shrink-0 whitespace-nowrap"
-              title="Offer closes 30 Nov, 11:59 PM IST"
-            >
+          {isEarly && (
+            <span className="inline-flex items-center gap-1.5 bg-amber-100/90 text-amber-900 border border-amber-300/80 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0 whitespace-nowrap">
               <Clock className="w-3 h-3 text-amber-700 shrink-0" />
-              <span>{countdown.text}</span>
+              <span>Ending soon</span>
             </span>
           )}
         </div>

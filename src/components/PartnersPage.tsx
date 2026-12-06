@@ -112,6 +112,15 @@ export const PARTNERS_DATA: PartnerItem[] = [
     website: 'https://www.nestle.in',
     logoClassName: 'max-h-18 sm:max-h-22 md:max-h-26 max-w-[85%]',
   },
+  {
+    id: 'alfresco-jagti',
+    name: 'Alfresco Jagti',
+    logo: '/sponsors/alfresco.webp',
+    lead: 'An Indian–Chinese restaurant serving vegetarian and non-vegetarian cuisine in Jagti.',
+    description:
+      'Located at Alfresco Jammu, Jagti Road, Opposite IIT Jammu, Jagti, Nagrota, NH 44, Jammu and Kashmir, Alfresco Jagti delights students, visiting delegations, and festival guests with flavorful Indian and Chinese dishes throughout Empyrean 2026.',
+    logoClassName: 'max-h-24 sm:max-h-28 md:max-h-32 max-w-[90%] rounded-lg',
+  },
 ];
 
 interface PartnersPageProps {
