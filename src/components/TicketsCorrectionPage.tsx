@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  ShieldCheck,
   Ticket,
 } from 'lucide-react';
 import { submitAadharCorrection } from '../lib/supabase';
@@ -144,11 +143,6 @@ export const TicketsCorrectionPage: React.FC<TicketsCorrectionPageProps> = ({
       {/* Main Form Container */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-10 sm:py-14">
         <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-[0_4px_24px_rgba(15,23,42,0.05)]">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold mb-3">
-            <ShieldCheck className="w-3.5 h-3.5 text-slate-600" />
-            <span>Verified Delegate Verification</span>
-          </div>
-
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
             Ticket Details Correction
           </h1>
