@@ -63,6 +63,7 @@ export function buildTicketConfirmationEmail(recipientName: string): {
                     <ul style="margin:0;padding-left:18px;font-size:14px;line-height:1.65;color:#334155;">
                       <li style="margin-bottom:6px;">Keep your ticket PDF safe.</li>
                       <li style="margin-bottom:6px;">Carry the ticket on your phone or as a printout.</li>
+                      <li style="margin-bottom:6px;">Bring your <strong>original Aadhar card</strong> with you for verification at entry &mdash; <strong>entry will not be permitted without it under any circumstances</strong>.</li>
                       <li style="margin-bottom:6px;">Your ticket contains a unique QR code that will be scanned at the entry gate.</li>
                       <li style="margin-bottom:0;">Each QR code is unique and valid for its assigned ticket only.</li>
                     </ul>
@@ -105,6 +106,7 @@ We're pleased to share your official entry ticket. Please find your ticket PDF a
 A few things to remember:
 - Keep your ticket PDF safe.
 - Carry the ticket on your phone or as a printout.
+- Bring your original Aadhar card with you for verification at entry — entry will not be permitted without it under any circumstances.
 - Your ticket contains a unique QR code that will be scanned at the entry gate.
 - Each QR code is unique and valid for its assigned ticket only.
 
