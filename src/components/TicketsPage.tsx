@@ -69,6 +69,7 @@ interface AttendeeDetails {
   email: string;
   phone: string;
   college: string;
+  aadhar: string;
   // Couple Entry partner fields
   partnerName?: string;
   partnerEmail?: string;
@@ -267,6 +268,20 @@ const validateEmailWithAt = (value: string): string | null => {
   if (!trimmed) return 'Add a valid email';
   if (!trimmed.includes('@') || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     return 'Add a valid email';
+  }
+  return null;
+};
+
+/** Returns a concise validation message if the Aadhar input does not contain exactly 12 digits */
+const validateTwelveDigitAadhar = (value: string): string | null => {
+  const trimmed = value.trim();
+  if (!trimmed) return 'Aadhar number must be exactly 12 digits.';
+  if (/[^\d\s-]/.test(trimmed)) {
+    return 'Aadhar number can only contain 12 digits.';
+  }
+  const digitsCount = trimmed.replace(/\D/g, '').length;
+  if (digitsCount !== 12) {
+    return `Aadhar number must be 12 digits (${digitsCount} entered).`;
   }
   return null;
 };
@@ -490,6 +505,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         email: prev[slotKey]?.email || '',
         phone: prev[slotKey]?.phone || '',
         college: prev[slotKey]?.college || '',
+        aadhar: prev[slotKey]?.aadhar || '',
         partnerName: prev[slotKey]?.partnerName || '',
         partnerEmail: prev[slotKey]?.partnerEmail || '',
         guest2Name: prev[slotKey]?.guest2Name || '',
@@ -526,7 +542,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         !data?.fullName?.trim() ||
         !data?.email?.trim() ||
         !data?.phone?.trim() ||
-        !data?.college?.trim()
+        !data?.college?.trim() ||
+        !data?.aadhar?.trim()
       ) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
@@ -547,6 +564,14 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
           `${phoneError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
+        );
+        return;
+      }
+      const aadharError = validateTwelveDigitAadhar(data.aadhar);
+      if (aadharError) {
+        setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
+        setValidationError(
+          `${aadharError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
         );
         return;
       }
@@ -628,6 +653,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         email: (data?.email || '').trim(),
         mobile: (data?.phone || '').replace(/\D/g, ''),
         college: (data?.college || '').trim(),
+        aadhar: (data?.aadhar || '').replace(/\D/g, ''),
         ticket_id: Number(slot.ticketId),
         utr_number: cleaned,
       };
@@ -1343,6 +1369,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                     email: '',
                     phone: '',
                     college: '',
+                    aadhar: '',
                     partnerName: '',
                     partnerEmail: '',
                     guest2Name: '',
@@ -1507,19 +1534,56 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                             </div>
                           </div>
 
-                          <div>
-                            <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                              College / University Name<span className="text-red-500">*</span>
-                            </label>
-                            <input
-                              type="text"
-                              value={data.college}
-                              onChange={(e) =>
-                                handleAttendeeFieldChange(slot.key, 'college', e.target.value)
-                              }
-                              placeholder="e.g. IIM Jammu, IIT Jammu, JU"
-                              className="w-full h-10 px-3.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none transition-colors"
-                            />
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                                College / University Name<span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                value={data.college}
+                                onChange={(e) =>
+                                  handleAttendeeFieldChange(slot.key, 'college', e.target.value)
+                                }
+                                placeholder="e.g. IIM Jammu, IIT Jammu, JU"
+                                className="w-full h-10 px-3.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none transition-colors"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                                Aadhar Number<span className="text-red-500">*</span>
+                              </label>
+                              {(() => {
+                                const aadharErr =
+                                  data.aadhar.trim() || detailsAttempted
+                                    ? validateTwelveDigitAadhar(data.aadhar)
+                                    : null;
+                                return (
+                                  <>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={data.aadhar}
+                                      onChange={(e) =>
+                                        handleAttendeeFieldChange(slot.key, 'aadhar', e.target.value)
+                                      }
+                                      placeholder="12-digit Aadhar number"
+                                      className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors tabular-nums ${
+                                        aadharErr
+                                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
+                                          : 'border-slate-300 focus:border-slate-900'
+                                      }`}
+                                    />
+                                    {aadharErr && (
+                                      <p className="mt-1 text-[11px] font-medium text-red-600 flex items-center gap-1">
+                                        <AlertCircle className="w-3 h-3 shrink-0" />
+                                        <span>{aadharErr}</span>
+                                      </p>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </div>
                           </div>
 
                           {/* Couple Entry Partner Row */}

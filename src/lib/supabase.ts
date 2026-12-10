@@ -83,6 +83,7 @@ export interface UnverifiedBookingInput {
   email: string;
   mobile: string;
   college: string;
+  aadhar?: string | null;
   ticket_id: number;
   utr_number: string;
 }
@@ -113,6 +114,7 @@ export interface TicketRecordRow {
   email: string;
   mobile: string;
   college: string;
+  aadhar?: string | null;
   ticket_id: number;
   utr_number: string;
   email_sent?: boolean;
@@ -128,8 +130,8 @@ export async function fetchAdminTableRecords(
   try {
     const columns =
       table === 'verified'
-        ? 'id, name, email, mobile, college, ticket_id, utr_number, email_sent, email_sent_at, resend_email_id, email_error'
-        : 'id, name, email, mobile, college, ticket_id, utr_number';
+        ? 'id, name, email, mobile, college, aadhar, ticket_id, utr_number, email_sent, email_sent_at, resend_email_id, email_error'
+        : 'id, name, email, mobile, college, aadhar, ticket_id, utr_number';
 
     const { data, error } = await supabase
       .from(table)
@@ -228,6 +230,7 @@ export async function moveUnverifiedBooking(
       email: entry.email,
       mobile: entry.mobile,
       college: entry.college,
+      aadhar: entry.aadhar ?? null,
       ticket_id: entry.ticket_id,
       utr_number: entry.utr_number,
     };
@@ -235,7 +238,7 @@ export async function moveUnverifiedBooking(
     const { data: insertedData, error: insertError } = await supabase
       .from(targetTable)
       .insert([payload])
-      .select('id, name, email, mobile, college, ticket_id, utr_number')
+      .select('id, name, email, mobile, college, aadhar, ticket_id, utr_number')
       .single();
 
     if (insertError) {
@@ -831,7 +834,7 @@ export async function submitAadharCorrection(params: {
   try {
     const { data: matches, error: lookupError } = await supabase
       .from('verified')
-      .select('id, name, email')
+      .select('id, name, email, aadhar')
       .ilike('email', email)
       .ilike('name', name);
 
@@ -850,11 +853,22 @@ export async function submitAadharCorrection(params: {
       };
     }
 
+    const alreadyUpdated = matches.some(
+      (row) => row.aadhar !== null && row.aadhar !== undefined && String(row.aadhar).trim().length > 0
+    );
+    if (alreadyUpdated) {
+      return {
+        success: false,
+        errorMessage: 'Aadhar already updated. Contact empyrean@iimj.ac.in for any query.',
+      };
+    }
+
     const ids = matches.map((row) => row.id);
     const { error: updateError } = await supabase
       .from('verified')
       .update({ aadhar })
-      .in('id', ids);
+      .in('id', ids)
+      .or('aadhar.is.null,aadhar.eq.');
 
     if (updateError) {
       return {
