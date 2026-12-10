@@ -801,3 +801,76 @@ export async function checkTicketStatusByEmail(
     };
   }
 }
+
+export interface AadharCorrectionResult {
+  success: boolean;
+  updatedCount?: number;
+  errorMessage?: string;
+}
+
+/**
+ * Matches a verified registration case-insensitively by `email` and `name`
+ * and updates its `aadhar` column.
+ */
+export async function submitAadharCorrection(params: {
+  email: string;
+  name: string;
+  aadhar: string;
+}): Promise<AadharCorrectionResult> {
+  const email = params.email.trim();
+  const name = params.name.trim();
+  const aadhar = params.aadhar.replace(/\D/g, '');
+
+  if (!email || !name || aadhar.length !== 12) {
+    return {
+      success: false,
+      errorMessage: 'Please enter a valid email, registered name, and 12-digit Aadhar number.',
+    };
+  }
+
+  try {
+    const { data: matches, error: lookupError } = await supabase
+      .from('verified')
+      .select('id, name, email')
+      .ilike('email', email)
+      .ilike('name', name);
+
+    if (lookupError) {
+      return {
+        success: false,
+        errorMessage: `Unable to verify registration: ${lookupError.message}`,
+      };
+    }
+
+    if (!matches || matches.length === 0) {
+      return {
+        success: false,
+        errorMessage:
+          'No verified ticket found matching that Email and Name. Please check your details or contact empyrean@iimj.ac.in.',
+      };
+    }
+
+    const ids = matches.map((row) => row.id);
+    const { error: updateError } = await supabase
+      .from('verified')
+      .update({ aadhar })
+      .in('id', ids);
+
+    if (updateError) {
+      return {
+        success: false,
+        errorMessage: `Could not update Aadhar number: ${updateError.message}`,
+      };
+    }
+
+    return {
+      success: true,
+      updatedCount: ids.length,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      errorMessage: err instanceof Error ? err.message : 'Unexpected network error.',
+    };
+  }
+}

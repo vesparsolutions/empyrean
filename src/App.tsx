@@ -15,6 +15,7 @@ import { TicketsPage } from './components/TicketsPage';
 import { AdminPage } from './components/AdminPage';
 import { ScannerPage } from './components/ScannerPage';
 import { HelpdeskPage } from './components/HelpdeskPage';
+import { TicketsCorrectionPage } from './components/TicketsCorrectionPage';
 import { updateDocumentSEO } from './utils/seo';
 
 export function App() {
@@ -33,6 +34,9 @@ export function App() {
       path === '/admin' ||
       path.startsWith('/admin/') ||
       hash === '#admin' ||
+      path === '/tickets-correction' ||
+      path.startsWith('/tickets-correction/') ||
+      hash === '#tickets-correction' ||
       path === '/tickets' ||
       path.startsWith('/tickets/') ||
       hash === '#tickets' ||
@@ -43,10 +47,11 @@ export function App() {
       hash === '#partners';
     return !isSubRoute;
   });
-  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'helpdesk'>(() => {
+  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk'>(() => {
     if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname;
     const hash = window.location.hash;
+    if (path === '/tickets-correction' || path.startsWith('/tickets-correction/') || hash === '#tickets-correction') return 'tickets-correction';
     if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') return 'helpdesk';
     if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') return 'scanner';
     if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
@@ -87,6 +92,8 @@ export function App() {
       updateDocumentSEO('scanner');
     } else if (currentPage === 'helpdesk') {
       updateDocumentSEO('helpdesk');
+    } else if (currentPage === 'tickets-correction') {
+      updateDocumentSEO('tickets-correction');
     } else {
       updateDocumentSEO('home');
     }
@@ -98,7 +105,9 @@ export function App() {
       const path = window.location.pathname;
       const hash = window.location.hash;
 
-      if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') {
+      if (path === '/tickets-correction' || path.startsWith('/tickets-correction/') || hash === '#tickets-correction') {
+        setCurrentPage('tickets-correction');
+      } else if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') {
         setCurrentPage('helpdesk');
       } else if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') {
         setCurrentPage('scanner');
@@ -142,6 +151,8 @@ export function App() {
         ? '/scanner'
         : currentPage === 'helpdesk'
         ? '/helpdesk'
+        : currentPage === 'tickets-correction'
+        ? '/tickets-correction'
         : '/';
     if (window.location.pathname === '/privacy' || window.location.pathname === '/terms') {
       window.history.pushState(null, '', targetPath);
@@ -170,8 +181,14 @@ export function App() {
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleNavigate = (page: 'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
-    if (page === 'helpdesk') {
+  const handleNavigate = (page: 'home' | 'partners' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
+    if (page === 'tickets-correction') {
+      if (window.location.pathname !== '/tickets-correction') {
+        window.history.pushState(null, '', '/tickets-correction');
+      }
+      setCurrentPage('tickets-correction');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (page === 'helpdesk') {
       if (window.location.pathname !== '/helpdesk') {
         window.history.pushState(null, '', '/helpdesk');
       }
@@ -239,6 +256,7 @@ export function App() {
 
   const isUtilityPage =
     currentPage === 'tickets' ||
+    currentPage === 'tickets-correction' ||
     currentPage === 'admin' ||
     currentPage === 'scanner' ||
     currentPage === 'helpdesk';
@@ -267,8 +285,13 @@ export function App() {
           />
         )}
 
-        {/* DEDICATED CAMPUS QR HELPDESK VIEW (/helpdesk) */}
-        {currentPage === 'helpdesk' ? (
+        {/* DEDICATED TICKET DETAILS CORRECTION VIEW (/tickets-correction) */}
+        {currentPage === 'tickets-correction' ? (
+          <TicketsCorrectionPage
+            onOpenTickets={() => handleNavigate('tickets')}
+            onBackToHome={() => handleNavigate('home', 'top')}
+          />
+        ) : currentPage === 'helpdesk' ? (
           <HelpdeskPage
             onOpenTickets={() => handleNavigate('tickets')}
             onBackToHome={() => handleNavigate('home', 'top')}

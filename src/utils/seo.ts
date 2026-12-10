@@ -53,10 +53,24 @@ export const SEO_CONFIG: Record<string, PageSEO> = {
       'Live campus QR helpdesk for Empyrean 2026 at IIM Jammu — nearby events, 3-day schedule, lost & found, FAQs, announcements, and emergency contacts.',
     canonical: 'https://empyreanfest.com/helpdesk',
   },
+  'tickets-correction': {
+    title: 'Ticket Details Correction | Empyrean - IIM Jammu',
+    description: 'Update your Aadhar details for verified Empyrean 2026 passes.',
+    canonical: 'https://empyreanfest.com/tickets-correction',
+  },
 };
 
 export function updateDocumentSEO(
-  page: 'home' | 'partners' | 'tickets' | 'admin' | 'scanner' | 'helpdesk' | 'privacy' | 'terms'
+  page:
+    | 'home'
+    | 'partners'
+    | 'tickets'
+    | 'tickets-correction'
+    | 'admin'
+    | 'scanner'
+    | 'helpdesk'
+    | 'privacy'
+    | 'terms'
 ) {
   if (typeof document === 'undefined') return;
   const config = SEO_CONFIG[page] || SEO_CONFIG.home;
