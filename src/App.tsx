@@ -287,8 +287,8 @@ export function App() {
     >
       {/* Main Experience: Direct Instant Load with No Preloader Screen */}
       <main id="main-content" className="relative w-full">
-        {/* Persistent Festival Navbar: Hidden on dedicated /tickets, /admin, /scanner & /helpdesk views */}
-        {!isUtilityPage && (
+        {/* Persistent Festival Navbar: Hidden on dedicated /tickets, /admin, /scanner, /helpdesk & /artists views */}
+        {!isUtilityPage && currentPage !== 'artists' && (
           <FestivalNavbar
             progress={heroProgress}
             prefersReducedMotion={prefersReducedMotion}
@@ -390,8 +390,8 @@ export function App() {
           )}
         </main>
 
-      {/* 4. Global Fixed Screen Border: Present in hero entrance, fades out on first scroll (hidden on /tickets & /admin) */}
-      {!isUtilityPage && (
+      {/* 4. Global Fixed Screen Border: Present in hero entrance, fades out on first scroll (hidden on /tickets, /admin & /artists) */}
+      {!isUtilityPage && currentPage !== 'artists' && (
         <div
           className="fixed inset-0 pointer-events-none z-40 overflow-hidden transition-opacity duration-500 ease-out"
           style={{

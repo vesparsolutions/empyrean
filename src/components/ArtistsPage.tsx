@@ -94,7 +94,7 @@ export const ArtistsPage: React.FC<ArtistsPageProps> = ({
       }}
     >
       {/* Top Hanging Toran & Lanterns Suspension (same as Artists section) */}
-      <div className="relative w-full pointer-events-none z-20 flex justify-center">
+      <div className="relative w-full pointer-events-none z-20 flex justify-center -mt-[5%]">
         <div className="relative w-full min-w-full">
           <picture className="w-full min-w-full block">
             <source srcSet="/border.png" type="image/png" />
