@@ -104,14 +104,23 @@ export const DiscoverEmpyrean: React.FC<DiscoverEmpyreanProps> = ({
       {/* 
         4. THREE GRAND HANGING SIGILS / BANNERS
       */}
-      <div className="relative z-20 w-full max-w-[1300px] mx-auto px-2 mt-4 sm:mt-6 mb-2 sm:mb-3 -translate-y-[5%] overflow-visible">
+      <div className="relative z-20 w-full max-w-[1300px] mx-auto px-2 mt-6 sm:mt-8 md:mt-6 mb-2 sm:mb-3 md:-translate-y-[5%] overflow-visible">
         <HangingSigilsWebGL />
+      </div>
+
+      <div className="relative z-20 flex justify-center mt-1 mb-6">
+        <a
+          href="/artists"
+          className="inline-flex items-center justify-center px-8 py-3 rounded-sm bg-[#FFFDF7] text-[#3B1706] border border-[#C27803]/45 font-['Cinzel',Georgia,serif] tracking-[0.18em] uppercase text-xs sm:text-sm font-bold shadow-[0_6px_20px_rgba(90,40,15,0.12)] hover:bg-[#FEF3C7] hover:border-[#B45309] hover:-translate-y-0.5 transition-all duration-300"
+        >
+          Explore Artists
+        </a>
       </div>
 
       {/* 
         5. Trikuta Mountain Layer (Transitional Geological Divider into Dark Sponsors Section)
       */}
-      <div className="relative w-full min-w-full flex flex-col justify-end pointer-events-none select-none z-10 -mt-[12vw] sm:-mt-[14vw] md:-mt-[16vw] lg:-mt-[17vw] overflow-hidden">
+      <div className="relative w-full min-w-full flex flex-col justify-end pointer-events-none select-none z-10 -mt-[22vw] sm:-mt-[24vw] md:-mt-[26vw] lg:-mt-[27vw] overflow-hidden">
         <div className="relative w-full min-w-full">
           <picture className="w-full min-w-full block">
             <source srcSet="/trikuta.png" type="image/png" />

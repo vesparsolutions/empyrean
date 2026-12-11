@@ -4,6 +4,8 @@ import * as THREE from 'three';
 export interface SigilBannerData {
   id: string;
   name: 'crimson' | 'sapphire' | 'amber';
+  artistName: string;
+  photoUrl: string;
   topColor: string;
   midColor: string;
   bottomColor: string;
@@ -16,6 +18,8 @@ export const SIGIL_3D_DATA: SigilBannerData[] = [
   {
     id: 'sigil-crimson',
     name: 'crimson',
+    artistName: 'Navjot Ahuja',
+    photoUrl: '/sigils/navjot-photo.jpg',
     topColor: '#580A18',
     midColor: '#831126',
     bottomColor: '#2D040A',
@@ -26,6 +30,8 @@ export const SIGIL_3D_DATA: SigilBannerData[] = [
   {
     id: 'sigil-sapphire',
     name: 'sapphire',
+    artistName: 'B Praak',
+    photoUrl: '/sigils/bpraak-photo.jpg',
     topColor: '#0E295E',
     midColor: '#1B4791',
     bottomColor: '#081736',
@@ -36,6 +42,8 @@ export const SIGIL_3D_DATA: SigilBannerData[] = [
   {
     id: 'sigil-amber',
     name: 'amber',
+    artistName: 'DJ Dual Vibez',
+    photoUrl: '/sigils/dualvibez-photo.jpg',
     topColor: '#5C3005',
     midColor: '#8C4D0A',
     bottomColor: '#2C1602',
@@ -174,9 +182,16 @@ function buildBannerSVGString(data: SigilBannerData, w: number, h: number, chevr
 }
 
 /**
- * Creates an ultra-sharp retina Three.js CanvasTexture from the SVG string
+ * Creates an ultra-sharp retina Three.js CanvasTexture from the SVG string,
+ * compositing the artist photo with a subtle bottom fade and artist name.
  */
-function createRetinaTexture(svgString: string, w: number, h: number, scale = 2.5): THREE.CanvasTexture {
+function createRetinaTexture(
+  svgString: string,
+  data: SigilBannerData,
+  w: number,
+  h: number,
+  scale = 2.5
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
@@ -189,17 +204,194 @@ function createRetinaTexture(svgString: string, w: number, h: number, scale = 2.
 
   const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  const img = new Image();
-  img.onload = () => {
+  const svgImg = new Image();
+  const photoImg = new Image();
+
+  let svgLoaded = false;
+  let photoLoaded = false;
+
+  const renderComposite = () => {
+    if (!svgLoaded) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(svgImg, 0, 0, canvas.width, canvas.height);
+
+    const innerInset = 24 * scale;
+    const padX = innerInset + 8 * scale;
+    const photoX = padX;
+    const photoY = 14 * scale;
+    const photoW = canvas.width - padX * 2;
+    const textAreaH = 72 * scale;
+    const photoH = canvas.height - data.chevronH * scale - textAreaH - photoY;
+
+    if (photoLoaded && photoImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(photoX, photoY, photoW, photoH);
+      ctx.clip();
+
+      // Cover-fit with slight top bias so faces are framed cleanly
+      const imgAspect = photoImg.naturalWidth / photoImg.naturalHeight;
+      const boxAspect = photoW / photoH;
+      let drawW = photoW;
+      let drawH = photoH;
+      let drawX = photoX;
+      let drawY = photoY;
+
+      if (imgAspect > boxAspect) {
+        drawH = photoH;
+        drawW = photoH * imgAspect;
+        drawX = photoX - (drawW - photoW) / 2;
+      } else {
+        drawW = photoW;
+        drawH = photoW / imgAspect;
+        drawY = photoY - (drawH - photoH) * 0.15;
+      }
+
+      ctx.filter = 'brightness(0.74) contrast(1.14) saturate(0.9)';
+      ctx.drawImage(photoImg, drawX, drawY, drawW, drawH);
+      ctx.filter = 'none';
+
+      // Subtle color-matched vignette & edge blend into the sigil fabric
+      const topFade = ctx.createLinearGradient(0, photoY, 0, photoY + photoH * 0.18);
+      topFade.addColorStop(0, `${data.topColor}CC`);
+      topFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = topFade;
+      ctx.fillRect(photoX, photoY, photoW, photoH * 0.18);
+
+      const leftFade = ctx.createLinearGradient(photoX, 0, photoX + photoW * 0.16, 0);
+      leftFade.addColorStop(0, `${data.midColor}B3`);
+      leftFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = leftFade;
+      ctx.fillRect(photoX, photoY, photoW * 0.16, photoH);
+
+      const rightFade = ctx.createLinearGradient(photoX + photoW * 0.84, 0, photoX + photoW, 0);
+      rightFade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      rightFade.addColorStop(1, `${data.midColor}B3`);
+      ctx.fillStyle = rightFade;
+      ctx.fillRect(photoX + photoW * 0.84, photoY, photoW * 0.16, photoH);
+
+      // Deep, smooth bottom fade into the banner fabric
+      const fadeStart = photoY + photoH * 0.5;
+      const fadeGrad = ctx.createLinearGradient(0, fadeStart, 0, photoY + photoH);
+      fadeGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      fadeGrad.addColorStop(0.55, `${data.midColor}CC`);
+      fadeGrad.addColorStop(1, data.midColor);
+      ctx.fillStyle = fadeGrad;
+      ctx.fillRect(photoX, fadeStart, photoW, photoY + photoH - fadeStart + 2);
+      ctx.restore();
+    }
+
+    // Artist name in the reserved space below the photo
+    const textY = photoY + photoH + textAreaH * 0.56;
+    ctx.save();
+    ctx.font = `700 ${Math.round(20 * scale)}px "Cinzel", "Playfair Display", Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+    ctx.shadowBlur = 6 * scale;
+    ctx.shadowOffsetY = 2 * scale;
+    ctx.fillStyle = '#FDE68A';
+    ctx.fillText(data.artistName.toUpperCase(), canvas.width / 2, textY);
+    ctx.restore();
+
     texture.needsUpdate = true;
-    URL.revokeObjectURL(url);
   };
-  img.src = url;
+
+  svgImg.onload = () => {
+    svgLoaded = true;
+    URL.revokeObjectURL(url);
+    renderComposite();
+  };
+  photoImg.onload = () => {
+    photoLoaded = true;
+    renderComposite();
+  };
+  photoImg.onerror = () => {
+    renderComposite();
+  };
+
+  svgImg.src = url;
+  photoImg.src = data.photoUrl;
 
   return texture;
 }
+
+const MOBILE_ARTISTS = [
+  { name: 'B Praak', image: '/artists/bpraak.webp' },
+  { name: 'Navjot Ahuja', image: '/artists/navjot.webp' },
+  { name: 'DJ Maxsmacks', image: '/artists/djmaxsmacks.webp' },
+  { name: 'DJ Dual Vibez', image: '/artists/djdualvibez.webp' },
+  { name: 'DJ Tarun Vijay', image: '/artists/djtarunvijay.webp' },
+  { name: 'DJ Aaron', image: '/artists/djaeron.webp' },
+];
+
+const MobileArtistsHorizontalScroll: React.FC = () => {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const stickyRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const section = sectionRef.current;
+      const sticky = stickyRef.current;
+      const track = trackRef.current;
+      if (!section || !sticky || !track) return;
+
+      const rect = section.getBoundingClientRect();
+      const stickyTopPx = window.innerHeight * 0.2;
+      const scrollableDistance = section.offsetHeight - sticky.offsetHeight;
+      if (scrollableDistance <= 0) return;
+
+      const scrolled = Math.min(Math.max(stickyTopPx - rect.top, 0), scrollableDistance);
+      const progress = scrolled / scrollableDistance;
+
+      const maxTranslate = Math.max(track.scrollWidth - window.innerWidth, 0);
+      track.style.transform = `translate3d(${-progress * maxTranslate}px, 0, 0)`;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+    handleScroll();
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, []);
+
+  return (
+    <div ref={sectionRef} className="relative w-full h-[300vh] md:hidden">
+      <div
+        ref={stickyRef}
+        className="sticky top-[20vh] h-[60vh] w-full flex items-center overflow-hidden"
+      >
+        <div
+          ref={trackRef}
+          className="flex items-center gap-6 px-[14vw] will-change-transform"
+        >
+          {MOBILE_ARTISTS.map((artist) => (
+            <div
+              key={artist.name}
+              className="shrink-0 w-[72vw] max-w-[290px] flex flex-col items-center"
+            >
+              <div className="w-full aspect-[3/4] rounded-lg overflow-hidden border border-[#C27803]/50 shadow-[0_14px_32px_rgba(40,12,4,0.28)] bg-[#1A0A04]">
+                <img
+                  src={artist.image}
+                  alt={artist.name}
+                  className="w-full h-full object-cover object-top"
+                  loading="lazy"
+                />
+              </div>
+              <span className="mt-3 font-['Cinzel',Georgia,serif] text-[#3B1706] font-bold tracking-[0.12em] uppercase text-sm text-center">
+                {artist.name}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const HangingSigilsWebGL: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -284,9 +476,9 @@ export const HangingSigilsWebGL: React.FC = () => {
 
       const originalPositions = new Float32Array(geo.attributes.position.array);
 
-      // Ultra-sharp vector texture
+      // Ultra-sharp vector texture with artist photo & name
       const svgStr = buildBannerSVGString(bannerData, w, h, chevronH);
-      const texture = createRetinaTexture(svgStr, w, h, 2.5);
+      const texture = createRetinaTexture(svgStr, bannerData, w, h, 2.5);
 
       const mat = new THREE.MeshStandardMaterial({
         map: texture,
@@ -466,15 +658,19 @@ export const HangingSigilsWebGL: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className="relative w-full flex justify-center items-center select-none overflow-visible pointer-events-auto"
+      className="relative w-full flex flex-col justify-center items-center select-none overflow-visible pointer-events-auto"
       style={{
         maxWidth: '100%',
-        touchAction: 'none',
+        touchAction: 'pan-y',
       }}
     >
+      {/* Mobile: horizontal scroll-linked 6 artists gallery */}
+      <MobileArtistsHorizontalScroll />
+
+      {/* Desktop: 3D WebGL cloth sigils */}
       <canvas
         ref={canvasRef}
-        className="max-w-full h-auto cursor-pointer filter drop-shadow-[0_15px_30px_rgba(20,5,8,0.28)]"
+        className="hidden md:block max-w-full h-auto cursor-pointer filter drop-shadow-[0_15px_30px_rgba(20,5,8,0.28)]"
         style={{
           width: '951px',
           height: '670px',
