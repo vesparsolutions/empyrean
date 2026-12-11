@@ -9,6 +9,7 @@ import { VisitUsSection } from './components/VisitUsSection';
 import { FestivalFooter } from './components/FestivalFooter';
 import { RegistrationModal } from './components/RegistrationModal';
 import { PartnersPage } from './components/PartnersPage';
+import { ArtistsPage } from './components/ArtistsPage';
 import { CinematicGallerySection } from './components/CinematicGallerySection';
 import { LegalModal, type LegalTab } from './components/LegalModal';
 import { TicketsPage } from './components/TicketsPage';
@@ -44,13 +45,16 @@ export function App() {
       path.startsWith('/helpdesk/') ||
       hash === '#helpdesk' ||
       path === '/partners' ||
-      hash === '#partners';
+      hash === '#partners' ||
+      path === '/artists' ||
+      hash === '#artists';
     return !isSubRoute;
   });
-  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk'>(() => {
+  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk'>(() => {
     if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname;
     const hash = window.location.hash;
+    if (path === '/artists' || hash === '#artists') return 'artists';
     if (path === '/tickets-correction' || path.startsWith('/tickets-correction/') || hash === '#tickets-correction') return 'tickets-correction';
     if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') return 'helpdesk';
     if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') return 'scanner';
@@ -84,6 +88,8 @@ export function App() {
       updateDocumentSEO('terms');
     } else if (currentPage === 'partners') {
       updateDocumentSEO('partners');
+    } else if (currentPage === 'artists') {
+      updateDocumentSEO('artists');
     } else if (currentPage === 'tickets') {
       updateDocumentSEO('tickets');
     } else if (currentPage === 'admin') {
@@ -117,6 +123,8 @@ export function App() {
         setCurrentPage('tickets');
       } else if (path === '/partners' || hash === '#partners') {
         setCurrentPage('partners');
+      } else if (path === '/artists' || hash === '#artists') {
+        setCurrentPage('artists');
       } else {
         setCurrentPage('home');
       }
@@ -181,8 +189,14 @@ export function App() {
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleNavigate = (page: 'home' | 'partners' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
-    if (page === 'tickets-correction') {
+  const handleNavigate = (page: 'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
+    if (page === 'artists') {
+      if (window.location.pathname !== '/artists') {
+        window.history.pushState(null, '', '/artists');
+      }
+      setCurrentPage('artists');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (page === 'tickets-correction') {
       if (window.location.pathname !== '/tickets-correction') {
         window.history.pushState(null, '', '/tickets-correction');
       }
@@ -311,6 +325,14 @@ export function App() {
         ) : currentPage === 'tickets' ? (
           <TicketsPage
             onBackToHome={() => handleNavigate('home', 'top')}
+            onOpenPrivacyPolicy={() => handleOpenLegalModal('privacy')}
+            onOpenTerms={() => handleOpenLegalModal('terms')}
+          />
+        ) : currentPage === 'artists' ? (
+          <ArtistsPage
+            onBackToHome={() => handleNavigate('home', 'top')}
+            onRegisterClick={handleOpenRegistration}
+            onPartnersClick={() => handleNavigate('partners')}
             onOpenPrivacyPolicy={() => handleOpenLegalModal('privacy')}
             onOpenTerms={() => handleOpenLegalModal('terms')}
           />

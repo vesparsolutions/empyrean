@@ -19,6 +19,12 @@ export const SEO_CONFIG: Record<string, PageSEO> = {
       'Discover the visionary partners and sponsors supporting Empyrean 2026, the annual fest of IIM Jammu, driving collegiate leadership and youth innovation.',
     canonical: 'https://empyreanfest.com/partners',
   },
+  artists: {
+    title: 'Artists Lineup | Empyrean - IIM Jammu',
+    description:
+      'Explore the Empyrean 2026 Pronite artist lineup across 17th, 18th, and 19th December at IIM Jammu.',
+    canonical: 'https://empyreanfest.com/artists',
+  },
   privacy: {
     title: 'Privacy Policy | Empyrean - IIM Jammu',
     description:
@@ -64,6 +70,7 @@ export function updateDocumentSEO(
   page:
     | 'home'
     | 'partners'
+    | 'artists'
     | 'tickets'
     | 'tickets-correction'
     | 'admin'

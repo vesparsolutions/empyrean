@@ -6,8 +6,8 @@ interface FestivalNavbarProps {
   prefersReducedMotion?: boolean;
   onExploreClick?: () => void;
   onRegisterClick?: (tier?: string) => void;
-  currentPage?: 'home' | 'partners';
-  onNavigate?: (page: 'home' | 'partners', section?: string) => void;
+  currentPage?: 'home' | 'partners' | 'artists';
+  onNavigate?: (page: 'home' | 'partners' | 'artists', section?: string) => void;
 }
 
 export const FestivalNavbar: React.FC<FestivalNavbarProps> = ({
@@ -112,7 +112,8 @@ export const FestivalNavbar: React.FC<FestivalNavbarProps> = ({
       }
 
       if (target === 'artists') {
-        document.getElementById('artists')?.scrollIntoView({ behavior: 'smooth' });
+        onNavigate?.('artists');
+        return;
       } else if (target === 'events') {
         document.getElementById('events')?.scrollIntoView({ behavior: 'smooth' });
       } else if (target === 'gallery' || target === 'memories' || target === 'aftermovie') {
