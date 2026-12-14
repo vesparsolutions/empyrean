@@ -868,7 +868,7 @@ export async function submitAadharCorrection(params: {
       .from('verified')
       .update({ aadhar })
       .in('id', ids)
-      .or('aadhar.is.null,aadhar.eq.');
+      .is('aadhar', null);
 
     if (updateError) {
       return {
