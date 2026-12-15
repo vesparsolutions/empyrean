@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import QRCodeStyling from 'qr-code-styling';
 import { jsPDF } from 'jspdf';
+import JSZip from 'jszip';
 import type { Session } from '@supabase/supabase-js';
 import {
   supabase,
@@ -518,151 +519,232 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleDownloadTicket = async (entry: TicketRecordRow) => {
-    if (downloadingId !== null) return;
-    setDownloadingId(entry.id);
-    setActionBanner(null);
+  const [zippingGroupKey, setZippingGroupKey] = useState<string | null>(null);
 
+  const buildTicketPdfForEntry = async (
+    entry: TicketRecordRow
+  ): Promise<{
+    pdf: jsPDF;
+    filename: string;
+    token: string;
+    table?: string;
+    alreadyIssued?: boolean;
+  } | null> => {
     const ticketInfo = ticketCatalog[Number(entry.ticket_id)];
     const ticketName = ticketInfo?.ticket;
 
     const saveResult = await ensureAndSaveTicketQrToken(entry, ticketName);
 
     if (!saveResult.success || !saveResult.qrCodeId) {
-      setDownloadingId(null);
       setActionBanner({
         type: 'error',
         message: saveResult.errorMessage || `Could not issue ticket QR for ${entry.name}.`,
       });
-      return;
+      return null;
     }
 
     const token = saveResult.qrCodeId;
     setIssuedQrTokens((prev) => ({ ...prev, [entry.id]: token }));
 
+    const qrCode = new QRCodeStyling({
+      width: 600,
+      height: 600,
+      type: 'canvas',
+      data: token,
+      image: '/vespar-qr.png',
+      margin: 18,
+      qrOptions: {
+        errorCorrectionLevel: 'H',
+      },
+      imageOptions: {
+        hideBackgroundDots: true,
+        imageSize: 0.21,
+        margin: 6,
+        crossOrigin: 'anonymous',
+      },
+      dotsOptions: {
+        color: '#0b1839',
+        type: 'rounded',
+      },
+      cornersSquareOptions: {
+        color: '#0b1839',
+        type: 'extra-rounded',
+      },
+      cornersDotOptions: {
+        color: '#b48a3e',
+        type: 'dot',
+      },
+      backgroundOptions: {
+        color: '#ffffff',
+      },
+    });
+
+    const qrRaw = await qrCode.getRawData('png');
+    if (!qrRaw) {
+      throw new Error('Could not generate QR image data.');
+    }
+    const qrBlob =
+      qrRaw instanceof Blob
+        ? qrRaw
+        : new Blob([new Uint8Array(qrRaw as unknown as ArrayBuffer)], { type: 'image/png' });
+    const qrObjectUrl = URL.createObjectURL(qrBlob);
+
+    const templatePath =
+      (saveResult.table && TICKET_TEMPLATE_BY_TABLE[saveResult.table]) ||
+      '/ticket-templates/Alldays.png';
+
+    let ticketDataUrl = '';
+    let ticketWidth = 1920;
+    let ticketHeight = 819;
+
     try {
-      const qrCode = new QRCodeStyling({
-        width: 600,
-        height: 600,
-        type: 'canvas',
-        data: token,
-        image: '/vespar-qr.png',
-        margin: 18,
-        qrOptions: {
-          errorCorrectionLevel: 'H',
-        },
-        imageOptions: {
-          hideBackgroundDots: true,
-          imageSize: 0.21,
-          margin: 6,
-          crossOrigin: 'anonymous',
-        },
-        dotsOptions: {
-          color: '#0b1839',
-          type: 'rounded',
-        },
-        cornersSquareOptions: {
-          color: '#0b1839',
-          type: 'extra-rounded',
-        },
-        cornersDotOptions: {
-          color: '#b48a3e',
-          type: 'dot',
-        },
-        backgroundOptions: {
-          color: '#ffffff',
-        },
-      });
+      const [templateImg, qrImg] = await Promise.all([
+        loadHtmlImage(templatePath),
+        loadHtmlImage(qrObjectUrl),
+      ]);
 
-      const qrRaw = await qrCode.getRawData('png');
-      if (!qrRaw) {
-        throw new Error('Could not generate QR image data.');
+      ticketWidth = templateImg.naturalWidth || 1920;
+      ticketHeight = templateImg.naturalHeight || 819;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = ticketWidth;
+      canvas.height = ticketHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        throw new Error('Canvas 2D context unavailable.');
       }
-      const qrBlob = qrRaw instanceof Blob ? qrRaw : new Blob([new Uint8Array(qrRaw as ArrayBuffer)], { type: 'image/png' });
-      const qrObjectUrl = URL.createObjectURL(qrBlob);
 
-      const templatePath =
-        (saveResult.table && TICKET_TEMPLATE_BY_TABLE[saveResult.table]) ||
-        '/ticket-templates/Alldays.png';
+      ctx.drawImage(templateImg, 0, 0, ticketWidth, ticketHeight);
 
-      let ticketDataUrl = '';
-      let ticketWidth = 1920;
-      let ticketHeight = 819;
+      const qrSize = Math.round(ticketWidth * (240 / 1920));
+      const qrX = Math.round(ticketWidth * (1739 / 1920) - qrSize / 2);
+      const qrY = Math.round(ticketHeight * (408 / 819) - qrSize / 2);
+      const cardRadius = Math.round(qrSize * 0.065);
 
-      try {
-        const [templateImg, qrImg] = await Promise.all([
-          loadHtmlImage(templatePath),
-          loadHtmlImage(qrObjectUrl),
-        ]);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+      ctx.fillStyle = '#ffffff';
+      drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, cardRadius);
+      ctx.fill();
+      ctx.restore();
 
-        ticketWidth = templateImg.naturalWidth || 1920;
-        ticketHeight = templateImg.naturalHeight || 819;
+      ctx.save();
+      drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, cardRadius);
+      ctx.clip();
+      ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
+      ctx.restore();
 
-        const canvas = document.createElement('canvas');
-        canvas.width = ticketWidth;
-        canvas.height = ticketHeight;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          throw new Error('Canvas 2D context unavailable.');
+      ticketDataUrl = canvas.toDataURL('image/jpeg', 0.96);
+    } finally {
+      URL.revokeObjectURL(qrObjectUrl);
+    }
+
+    const safeBuyerName =
+      entry.name
+        .trim()
+        .replace(/[<>:"/\\|?*]+/g, '')
+        .replace(/\s+/g, '_') || 'Delegate';
+
+    const pdf = new jsPDF({
+      orientation: 'landscape',
+      unit: 'px',
+      format: [ticketWidth, ticketHeight],
+      hotfixes: ['px_scaling'],
+    });
+    pdf.addImage(ticketDataUrl, 'JPEG', 0, 0, ticketWidth, ticketHeight);
+
+    return {
+      pdf,
+      filename: `${safeBuyerName}_Empyrean.pdf`,
+      token,
+      table: saveResult.table,
+      alreadyIssued: saveResult.alreadyIssued,
+    };
+  };
+
+  const handleDownloadGroupZip = async (
+    groupKey: string,
+    utr: string,
+    rows: TicketRecordRow[]
+  ) => {
+    if (zippingGroupKey !== null || downloadingId !== null) return;
+    setZippingGroupKey(groupKey);
+    setActionBanner(null);
+
+    try {
+      const zip = new JSZip();
+      const usedNames = new Map<string, number>();
+      let addedCount = 0;
+
+      for (const row of rows) {
+        const result = await buildTicketPdfForEntry(row);
+        if (!result) continue;
+
+        let finalName = result.filename;
+        const count = usedNames.get(finalName) || 0;
+        if (count > 0) {
+          finalName = finalName.replace(/\.pdf$/i, `_${row.id}.pdf`);
         }
+        usedNames.set(result.filename, count + 1);
 
-        // 1. Draw the full ticket artwork
-        ctx.drawImage(templateImg, 0, 0, ticketWidth, ticketHeight);
-
-        // 2. Place QR centered in the right stub gap between "EMPYREAN 2026" and "ADMIT ..."
-        // Measured stub interior: X=1600..1878 (centerX=1739), clear Y=247..569 (centerY=408)
-        const qrSize = Math.round(ticketWidth * (240 / 1920));
-        const qrX = Math.round(ticketWidth * (1739 / 1920) - qrSize / 2);
-        const qrY = Math.round(ticketHeight * (408 / 819) - qrSize / 2);
-        const cardRadius = Math.round(qrSize * 0.065);
-
-        ctx.save();
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
-        ctx.shadowBlur = 14;
-        ctx.shadowOffsetY = 4;
-        ctx.fillStyle = '#ffffff';
-        drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, cardRadius);
-        ctx.fill();
-        ctx.restore();
-
-        ctx.save();
-        drawRoundedRectPath(ctx, qrX, qrY, qrSize, qrSize, cardRadius);
-        ctx.clip();
-        ctx.drawImage(qrImg, qrX, qrY, qrSize, qrSize);
-        ctx.restore();
-
-        ticketDataUrl = canvas.toDataURL('image/jpeg', 0.96);
-      } finally {
-        URL.revokeObjectURL(qrObjectUrl);
+        zip.file(finalName, result.pdf.output('blob'));
+        addedCount += 1;
       }
 
-      const safeBuyerName =
-        entry.name
-          .trim()
-          .replace(/[<>:"/\\|?*]+/g, '')
-          .replace(/\s+/g, '_') || 'Delegate';
+      if (addedCount === 0) {
+        throw new Error('No tickets could be generated for this UTR group.');
+      }
 
-      const pdf = new jsPDF({
-        orientation: 'landscape',
-        unit: 'px',
-        format: [ticketWidth, ticketHeight],
-        hotfixes: ['px_scaling'],
-      });
-      pdf.addImage(ticketDataUrl, 'JPEG', 0, 0, ticketWidth, ticketHeight);
-      pdf.save(`${safeBuyerName}_Empyrean.pdf`);
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      const safeUtr = (utr || 'UTR').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeUtr}_Empyrean_Tickets.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
 
       setActionBanner({
         type: 'success',
-        message: `${saveResult.alreadyIssued ? 'Re-downloaded' : 'Issued & saved'} PDF ticket in ${
-          saveResult.table
-        } for ${entry.name} (Token: ${token}).`,
+        message: `Downloaded ZIP with ${addedCount} ticket PDF${addedCount === 1 ? '' : 's'} for UTR ${utr}.`,
       });
     } catch (err) {
       setActionBanner({
         type: 'error',
-        message: `Saved token to ${saveResult.table}, but QR download failed: ${
-          err instanceof Error ? err.message : 'Browser error'
-        }`,
+        message: err instanceof Error ? err.message : 'Failed to generate ZIP.',
+      });
+    } finally {
+      setZippingGroupKey(null);
+    }
+  };
+
+  const handleDownloadTicket = async (entry: TicketRecordRow) => {
+    if (downloadingId !== null || zippingGroupKey !== null) return;
+    setDownloadingId(entry.id);
+    setActionBanner(null);
+
+    try {
+      const result = await buildTicketPdfForEntry(entry);
+      if (!result) {
+        setDownloadingId(null);
+        return;
+      }
+      result.pdf.save(result.filename);
+
+      setActionBanner({
+        type: 'success',
+        message: `${result.alreadyIssued ? 'Re-downloaded' : 'Issued & saved'} PDF ticket in ${
+          result.table
+        } for ${entry.name} (Token: ${result.token}).`,
+      });
+    } catch (err) {
+      setActionBanner({
+        type: 'error',
+        message: `QR download failed: ${err instanceof Error ? err.message : 'Browser error'}`,
       });
     } finally {
       setDownloadingId(null);
@@ -1533,6 +1615,28 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                             {activeTab === 'verified' && (
                               <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-2">
+                                  <button
+                                    type="button"
+                                    disabled={zippingGroupKey !== null || downloadingId !== null}
+                                    onClick={() =>
+                                      handleDownloadGroupZip(group.key, group.utr, group.rows)
+                                    }
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-900 disabled:opacity-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                                    title="Download ZIP of all ticket PDFs in this UTR group"
+                                  >
+                                    {zippingGroupKey === group.key ? (
+                                      <>
+                                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                        <span>Zipping...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Download className="w-3.5 h-3.5" />
+                                        <span>Download ZIP</span>
+                                      </>
+                                    )}
+                                  </button>
+
                                   {allSentInGroup && !isBatchSending && (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-semibold">
                                       <CheckCircle2 className="w-3 h-3" />
