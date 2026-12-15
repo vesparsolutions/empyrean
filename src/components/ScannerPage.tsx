@@ -2,8 +2,6 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Camera,
   CameraOff,
-  CheckCircle2,
-  XCircle,
   Lock,
   Loader2,
   AlertCircle,
@@ -13,7 +11,6 @@ import {
   Users,
   X,
   ScanLine,
-  LayoutDashboard,
   Ticket,
 } from 'lucide-react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
@@ -76,7 +73,6 @@ const PoweredByVespar: React.FC = () => (
 );
 
 export const ScannerPage: React.FC<ScannerPageProps> = ({
-  onOpenAdmin,
   onBackToTickets,
   onBackToHome,
 }) => {
@@ -525,20 +521,6 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            {onOpenAdmin && (
-              <button
-                type="button"
-                onClick={() => {
-                  stopCamera();
-                  onOpenAdmin();
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                <LayoutDashboard className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Admin Portal</span>
-              </button>
-            )}
-
             {onBackToTickets && (
               <button
                 type="button"
@@ -767,58 +749,6 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
                   {rejectedTodayCount}
                 </div>
               </div>
-            </div>
-
-            {/* Recent Gate Scans Feed */}
-            <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Recent Gate Scans
-                </h2>
-                <span className="text-[11px] text-slate-400">Day {selectedDay} Active</span>
-              </div>
-
-              {scanHistory.length === 0 ? (
-                <div className="bg-white rounded-xl border border-slate-100 p-6 text-center text-xs text-slate-500">
-                  No QR codes scanned in this session yet.
-                </div>
-              ) : (
-                <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
-                  {scanHistory.map((item, idx) => (
-                    <div
-                      key={`${item.qrCodeId}-${item.scannedAt}-${idx}`}
-                      className="bg-white border border-slate-200/80 rounded-xl p-3.5 flex items-start gap-3"
-                    >
-                      {item.valid ? (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      ) : (
-                        <XCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-900 truncate">
-                            {item.attendeeName || 'Unknown Pass'}
-                          </span>
-                          <span className="text-[10px] font-mono text-slate-400 shrink-0">
-                            {item.scannedAt}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          {item.ticketLabel ? `${item.ticketLabel} • ` : ''}
-                          Day {item.day}
-                        </div>
-                        <p
-                          className={`text-[11px] mt-1 font-medium ${
-                            item.valid ? 'text-emerald-700' : 'text-red-600'
-                          }`}
-                        >
-                          {item.reason}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
 
             <PoweredByVespar />

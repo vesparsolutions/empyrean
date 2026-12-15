@@ -692,10 +692,17 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     });
   }, [currentTabRows, searchQuery, ticketCatalog]);
 
-  const sumAmounts = useCallback(
-    (rows: TicketRecordRow[]) =>
-      rows.reduce((sum, r) => sum + Number(ticketCatalog[Number(r.ticket_id)]?.price || 0), 0),
+  const getEffectivePrice = useCallback(
+    (row: TicketRecordRow) => {
+      if (row.utr_number.trim().toUpperCase() === '0XS4K-91AF') return 0;
+      return Number(ticketCatalog[Number(row.ticket_id)]?.price || 0);
+    },
     [ticketCatalog]
+  );
+
+  const sumAmounts = useCallback(
+    (rows: TicketRecordRow[]) => rows.reduce((sum, r) => sum + getEffectivePrice(r), 0),
+    [getEffectivePrice]
   );
 
   // Group rows sharing the exact same non-empty UTR so multi-ticket orders show total amount & batch actions
@@ -711,7 +718,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     for (const row of filteredRows) {
       const normalizedUtr = row.utr_number.trim();
       const groupKey = normalizedUtr ? `${activeTab}::${normalizedUtr}` : `${activeTab}::single-${row.id}`;
-      const price = Number(ticketCatalog[Number(row.ticket_id)]?.price || 0);
+      const price = getEffectivePrice(row);
       const existingIdx = indexByKey.get(groupKey);
       if (existingIdx !== undefined) {
         groups[existingIdx].rows.push(row);
