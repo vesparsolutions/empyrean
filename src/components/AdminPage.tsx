@@ -774,12 +774,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     });
   }, [currentTabRows, searchQuery, ticketCatalog]);
 
+  const VIP_UTR_CODES = useMemo(
+    () => new Set(['0XS4K-91AF', '0XV9M-42KP', '0XE7R-63QT', '0XN2L-85WX']),
+    []
+  );
+
+  const isVipUtr = useCallback(
+    (utr: string) => VIP_UTR_CODES.has(utr.trim().toUpperCase()),
+    [VIP_UTR_CODES]
+  );
+
   const getEffectivePrice = useCallback(
     (row: TicketRecordRow) => {
-      if (row.utr_number.trim().toUpperCase() === '0XS4K-91AF') return 0;
+      if (isVipUtr(row.utr_number)) return 0;
       return Number(ticketCatalog[Number(row.ticket_id)]?.price || 0);
     },
-    [ticketCatalog]
+    [ticketCatalog, isVipUtr]
   );
 
   const sumAmounts = useCallback(
@@ -799,7 +809,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
     for (const row of filteredRows) {
       const normalizedUtr = row.utr_number.trim();
-      const groupKey = normalizedUtr ? `${activeTab}::${normalizedUtr}` : `${activeTab}::single-${row.id}`;
+      const groupByName = normalizedUtr.toUpperCase() === '0XS4K-91AF';
+      const normalizedName = row.name.trim().toLowerCase();
+      const groupKey = groupByName
+        ? `${activeTab}::vip::${normalizedName || `single-${row.id}`}`
+        : normalizedUtr
+        ? `${activeTab}::${normalizedUtr}`
+        : `${activeTab}::single-${row.id}`;
       const price = getEffectivePrice(row);
       const existingIdx = indexByKey.get(groupKey);
       if (existingIdx !== undefined) {
@@ -1637,50 +1653,54 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     )}
                                   </button>
 
-                                  {allSentInGroup && !isBatchSending && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-semibold">
-                                      <CheckCircle2 className="w-3 h-3" />
-                                      <span>All Sent</span>
-                                    </span>
-                                  )}
+                                  {!isVipUtr(group.utr) && (
+                                    <>
+                                      {allSentInGroup && !isBatchSending && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-semibold">
+                                          <CheckCircle2 className="w-3 h-3" />
+                                          <span>All Sent</span>
+                                        </span>
+                                      )}
 
-                                  {isBatchSending ? (
-                                    <button
-                                      type="button"
-                                      disabled
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f172a] opacity-65 text-white text-xs font-semibold cursor-not-allowed"
-                                    >
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                      <span>
-                                        Sending {batchSendState.done}/{batchSendState.total}...
-                                      </span>
-                                    </button>
-                                  ) : allSentInGroup ? (
-                                    <button
-                                      type="button"
-                                      disabled={sendingId !== null || batchSendState !== null}
-                                      onClick={() =>
-                                        handleBatchSendTickets(group.key, group.rows, true)
-                                      }
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-900 disabled:opacity-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
-                                    >
-                                      <RefreshCw className="w-3.5 h-3.5" />
-                                      <span>Resend All ({group.rows.length})</span>
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled={sendingId !== null || batchSendState !== null}
-                                      onClick={() =>
-                                        handleBatchSendTickets(group.key, group.rows, false)
-                                      }
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f172a] hover:bg-black disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
-                                    >
-                                      <Send className="w-3.5 h-3.5" />
-                                      <span>
-                                        Send to All ({group.rows.length - sentCountInGroup})
-                                      </span>
-                                    </button>
+                                      {isBatchSending ? (
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f172a] opacity-65 text-white text-xs font-semibold cursor-not-allowed"
+                                        >
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                          <span>
+                                            Sending {batchSendState.done}/{batchSendState.total}...
+                                          </span>
+                                        </button>
+                                      ) : allSentInGroup ? (
+                                        <button
+                                          type="button"
+                                          disabled={sendingId !== null || batchSendState !== null}
+                                          onClick={() =>
+                                            handleBatchSendTickets(group.key, group.rows, true)
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-900 disabled:opacity-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                          <RefreshCw className="w-3.5 h-3.5" />
+                                          <span>Resend All ({group.rows.length})</span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={sendingId !== null || batchSendState !== null}
+                                          onClick={() =>
+                                            handleBatchSendTickets(group.key, group.rows, false)
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f172a] hover:bg-black disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+                                        >
+                                          <Send className="w-3.5 h-3.5" />
+                                          <span>
+                                            Send to All ({group.rows.length - sentCountInGroup})
+                                          </span>
+                                        </button>
+                                      )}
+                                    </>
                                   )}
                                 </div>
                               </td>
