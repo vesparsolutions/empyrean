@@ -137,7 +137,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<AdminTicketTable>('unverified');
+  type AdminViewTab = AdminTicketTable | 'vip';
+  const [activeTab, setActiveTab] = useState<AdminViewTab>('unverified');
   const [ticketCatalog, setTicketCatalog] = useState<Record<number, SupabaseTicketRow>>(
     DEFAULT_TICKET_CATALOG
   );
@@ -751,11 +752,32 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  const VIP_UTR_CODES = useMemo(
+    () => new Set(['0XS4K-91AF', '0XV9M-42KP', '0XE7R-63QT', '0XN2L-85WX']),
+    []
+  );
+
+  const isVipUtr = useCallback(
+    (utr: string) => VIP_UTR_CODES.has(utr.trim().toUpperCase()),
+    [VIP_UTR_CODES]
+  );
+
+  const regularVerifiedRows = useMemo(
+    () => verifiedRows.filter((r) => !isVipUtr(r.utr_number)),
+    [verifiedRows, isVipUtr]
+  );
+
+  const vipVerifiedRows = useMemo(
+    () => verifiedRows.filter((r) => isVipUtr(r.utr_number)),
+    [verifiedRows, isVipUtr]
+  );
+
   const currentTabRows = useMemo(() => {
     if (activeTab === 'unverified') return unverifiedRows;
-    if (activeTab === 'verified') return verifiedRows;
+    if (activeTab === 'verified') return regularVerifiedRows;
+    if (activeTab === 'vip') return vipVerifiedRows;
     return rejectedRows;
-  }, [activeTab, unverifiedRows, verifiedRows, rejectedRows]);
+  }, [activeTab, unverifiedRows, regularVerifiedRows, vipVerifiedRows, rejectedRows]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -773,16 +795,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       );
     });
   }, [currentTabRows, searchQuery, ticketCatalog]);
-
-  const VIP_UTR_CODES = useMemo(
-    () => new Set(['0XS4K-91AF', '0XV9M-42KP', '0XE7R-63QT', '0XN2L-85WX']),
-    []
-  );
-
-  const isVipUtr = useCallback(
-    (utr: string) => VIP_UTR_CODES.has(utr.trim().toUpperCase()),
-    [VIP_UTR_CODES]
-  );
 
   const getEffectivePrice = useCallback(
     (row: TicketRecordRow) => {
@@ -1157,13 +1169,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         <div className="bg-[#f8fafc] border border-slate-200/80 rounded-2xl p-4 sm:p-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
             {/* Tabs */}
-            <div className="inline-flex items-center bg-white border border-slate-200 rounded-xl p-1 gap-1 self-start">
+            <div className="inline-flex flex-wrap items-center bg-white border border-slate-200 rounded-xl p-1 gap-1 self-start">
               {(
                 [
                   { id: 'unverified', label: 'Unverified', count: unverifiedRows.length },
-                  { id: 'verified', label: 'Verified', count: verifiedRows.length },
+                  { id: 'verified', label: 'Verified', count: regularVerifiedRows.length },
+                  { id: 'vip', label: 'VIP Passes', count: vipVerifiedRows.length },
                   { id: 'rejected', label: 'Rejected', count: rejectedRows.length },
-                ] as { id: AdminTicketTable; label: string; count: number }[]
+                ] as { id: AdminViewTab; label: string; count: number }[]
               ).map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1327,7 +1340,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               </td>
                             )}
 
-                            {activeTab === 'verified' && (
+                            {(activeTab === 'verified' || activeTab === 'vip') && (
                               <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-2">
                                   {issuedToken && (
@@ -1628,7 +1641,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               </td>
                             )}
 
-                            {activeTab === 'verified' && (
+                            {(activeTab === 'verified' || activeTab === 'vip') && (
                               <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-2">
                                   <button
@@ -1653,7 +1666,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     )}
                                   </button>
 
-                                  {!isVipUtr(group.utr) && (
+                                  {(!isVipUtr(group.utr) || group.utr.trim().toUpperCase() === '0XE7R-63QT') && (
                                     <>
                                       {allSentInGroup && !isBatchSending && (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-semibold">
