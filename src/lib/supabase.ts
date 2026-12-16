@@ -557,6 +557,109 @@ export async function ensureAndSaveTicketQrToken(
   }
 }
 
+/** Fixed unique UTR code assigned to every ticket created via `/quick-tickets`. */
+export const QUICK_TICKET_UTR_CODE = '0xQCK-74LP';
+
+export interface CreateQuickTicketInput {
+  name: string;
+  email: string;
+  aadhar?: string;
+}
+
+export interface CreateQuickTicketResult {
+  success: boolean;
+  verifiedId?: number;
+  utrNumber?: string;
+  qrCodeId?: string;
+  errorMessage?: string;
+}
+
+/**
+ * Inserts a Quick Ticket into `verified` (with `QUICK_TICKET_UTR_CODE`, leaving other fields empty)
+ * and creates the matching `all_access` pass row with a unique `qr_code_id` UUID.
+ */
+export async function createQuickTicket(
+  input: CreateQuickTicketInput
+): Promise<CreateQuickTicketResult> {
+  const trimmedName = input.name.trim();
+  const trimmedEmail = input.email.trim();
+  const aadharDigits = (input.aadhar || '').replace(/\D/g, '');
+  const utrCode = QUICK_TICKET_UTR_CODE;
+  const qrCodeId = generateUniqueQrToken();
+
+  try {
+    const verifiedPayload: Record<string, unknown> = {
+      name: trimmedName,
+      email: trimmedEmail,
+      utr_number: utrCode,
+    };
+    if (aadharDigits.length === 12) {
+      verifiedPayload.aadhar = aadharDigits;
+    }
+
+    const { data: verifiedRow, error: verifiedErr } = await supabase
+      .from('verified')
+      .insert([verifiedPayload])
+      .select('id')
+      .single();
+
+    if (verifiedErr || !verifiedRow?.id) {
+      return {
+        success: false,
+        errorMessage: verifiedErr?.message || 'Failed to save entry in verified table.',
+      };
+    }
+
+    const baseAllAccessPayload: Record<string, unknown> = {
+      verified_id: verifiedRow.id,
+      name: trimmedName,
+      email: trimmedEmail,
+      qr_code_id: qrCodeId,
+    };
+
+    const { error: allAccessWithUtrErr } = await supabase
+      .from('all_access')
+      .insert([{ ...baseAllAccessPayload, utr_number: utrCode }]);
+
+    if (allAccessWithUtrErr) {
+      const isMissingUtrCol =
+        allAccessWithUtrErr.code === 'PGRST204' ||
+        allAccessWithUtrErr.code === '42703' ||
+        /utr_number/i.test(allAccessWithUtrErr.message);
+
+      if (isMissingUtrCol) {
+        const { error: retryErr } = await supabase
+          .from('all_access')
+          .insert([baseAllAccessPayload]);
+
+        if (retryErr) {
+          return {
+            success: false,
+            errorMessage: `Added to verified (#${verifiedRow.id}), but failed adding to all_access: ${retryErr.message}`,
+          };
+        }
+      } else {
+        return {
+          success: false,
+          errorMessage: `Added to verified (#${verifiedRow.id}), but failed adding to all_access: ${allAccessWithUtrErr.message}`,
+        };
+      }
+    }
+
+    return {
+      success: true,
+      verifiedId: Number(verifiedRow.id),
+      utrNumber: utrCode,
+      qrCodeId,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      errorMessage: err instanceof Error ? err.message : 'Unexpected error creating quick ticket.',
+    };
+  }
+}
+
 export type ScannerDay = 1 | 2 | 3;
 
 export const DAY_ACCESS_BY_TABLE: Record<TicketPassTable, ScannerDay[]> = {

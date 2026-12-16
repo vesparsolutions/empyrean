@@ -35,6 +35,7 @@ import {
   sendVerifiedTicketEmailsBundle,
   fetchIssuedQrTokens,
   ensureAndSaveTicketQrToken,
+  QUICK_TICKET_UTR_CODE,
   type SupabaseTicketRow,
   type TicketRecordRow,
   type AdminTicketTable,
@@ -138,7 +139,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  type AdminViewTab = AdminTicketTable | 'vip';
+  type AdminViewTab = AdminTicketTable | 'vip' | 'quick';
   const [activeTab, setActiveTab] = useState<AdminViewTab>('unverified');
   const [ticketCatalog, setTicketCatalog] = useState<Record<number, SupabaseTicketRow>>(
     DEFAULT_TICKET_CATALOG
@@ -840,9 +841,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     [VIP_UTR_CODES]
   );
 
+  const isQuickTicketUtr = useCallback(
+    (utr?: string | null) =>
+      (utr || '').trim().toUpperCase() === QUICK_TICKET_UTR_CODE.toUpperCase(),
+    []
+  );
+
   const regularVerifiedRows = useMemo(
-    () => verifiedRows.filter((r) => !isVipUtr(r.utr_number)),
-    [verifiedRows, isVipUtr]
+    () => verifiedRows.filter((r) => !isVipUtr(r.utr_number) && !isQuickTicketUtr(r.utr_number)),
+    [verifiedRows, isVipUtr, isQuickTicketUtr]
   );
 
   const vipVerifiedRows = useMemo(
@@ -850,12 +857,25 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     [verifiedRows, isVipUtr]
   );
 
+  const quickTicketVerifiedRows = useMemo(
+    () => verifiedRows.filter((r) => isQuickTicketUtr(r.utr_number)),
+    [verifiedRows, isQuickTicketUtr]
+  );
+
   const currentTabRows = useMemo(() => {
     if (activeTab === 'unverified') return unverifiedRows;
     if (activeTab === 'verified') return regularVerifiedRows;
     if (activeTab === 'vip') return vipVerifiedRows;
+    if (activeTab === 'quick') return quickTicketVerifiedRows;
     return rejectedRows;
-  }, [activeTab, unverifiedRows, regularVerifiedRows, vipVerifiedRows, rejectedRows]);
+  }, [
+    activeTab,
+    unverifiedRows,
+    regularVerifiedRows,
+    vipVerifiedRows,
+    quickTicketVerifiedRows,
+    rejectedRows,
+  ]);
 
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1253,6 +1273,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   { id: 'unverified', label: 'Unverified', count: unverifiedRows.length },
                   { id: 'verified', label: 'Verified', count: regularVerifiedRows.length },
                   { id: 'vip', label: 'VIP Passes', count: vipVerifiedRows.length },
+                  { id: 'quick', label: 'Quick Tickets', count: quickTicketVerifiedRows.length },
                   { id: 'rejected', label: 'Rejected', count: rejectedRows.length },
                 ] as { id: AdminViewTab; label: string; count: number }[]
               ).map((tab) => {
@@ -1418,7 +1439,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               </td>
                             )}
 
-                            {(activeTab === 'verified' || activeTab === 'vip') && (
+                            {(activeTab === 'verified' ||
+                              activeTab === 'vip' ||
+                              activeTab === 'quick') && (
                               <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-2">
                                   {issuedToken && (
@@ -1723,7 +1746,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                               </td>
                             )}
 
-                            {(activeTab === 'verified' || activeTab === 'vip') && (
+                            {(activeTab === 'verified' ||
+                              activeTab === 'vip' ||
+                              activeTab === 'quick') && (
                               <td className="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div className="inline-flex items-center justify-end gap-2">
                                   <button

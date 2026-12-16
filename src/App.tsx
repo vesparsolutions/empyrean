@@ -17,6 +17,7 @@ import { AdminPage } from './components/AdminPage';
 import { ScannerPage } from './components/ScannerPage';
 import { HelpdeskPage } from './components/HelpdeskPage';
 import { TicketsCorrectionPage } from './components/TicketsCorrectionPage';
+import { QuickTicketsPage } from './components/QuickTicketsPage';
 import { updateDocumentSEO } from './utils/seo';
 
 export function App() {
@@ -38,6 +39,9 @@ export function App() {
       path === '/tickets-correction' ||
       path.startsWith('/tickets-correction/') ||
       hash === '#tickets-correction' ||
+      path === '/quick-tickets' ||
+      path.startsWith('/quick-tickets/') ||
+      hash === '#quick-tickets' ||
       path === '/tickets' ||
       path.startsWith('/tickets/') ||
       hash === '#tickets' ||
@@ -50,12 +54,13 @@ export function App() {
       hash === '#artists';
     return !isSubRoute;
   });
-  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk'>(() => {
+  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'quick-tickets' | 'admin' | 'scanner' | 'helpdesk'>(() => {
     if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname;
     const hash = window.location.hash;
     if (path === '/artists' || hash === '#artists') return 'artists';
     if (path === '/tickets-correction' || path.startsWith('/tickets-correction/') || hash === '#tickets-correction') return 'tickets-correction';
+    if (path === '/quick-tickets' || path.startsWith('/quick-tickets/') || hash === '#quick-tickets') return 'quick-tickets';
     if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') return 'helpdesk';
     if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') return 'scanner';
     if (path === '/admin' || path.startsWith('/admin/') || hash === '#admin') return 'admin';
@@ -113,6 +118,8 @@ export function App() {
 
       if (path === '/tickets-correction' || path.startsWith('/tickets-correction/') || hash === '#tickets-correction') {
         setCurrentPage('tickets-correction');
+      } else if (path === '/quick-tickets' || path.startsWith('/quick-tickets/') || hash === '#quick-tickets') {
+        setCurrentPage('quick-tickets');
       } else if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') {
         setCurrentPage('helpdesk');
       } else if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') {
@@ -189,7 +196,7 @@ export function App() {
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleNavigate = (page: 'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
+  const handleNavigate = (page: 'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'quick-tickets' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
     if (page === 'artists') {
       if (window.location.pathname !== '/artists') {
         window.history.pushState(null, '', '/artists');
@@ -201,6 +208,11 @@ export function App() {
         window.history.pushState(null, '', '/tickets-correction');
       }
       setCurrentPage('tickets-correction');
+    } else if (page === 'quick-tickets') {
+      if (window.location.pathname !== '/quick-tickets') {
+        window.history.pushState(null, '', '/quick-tickets');
+      }
+      setCurrentPage('quick-tickets');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (page === 'helpdesk') {
       if (window.location.pathname !== '/helpdesk') {
@@ -271,6 +283,7 @@ export function App() {
   const isUtilityPage =
     currentPage === 'tickets' ||
     currentPage === 'tickets-correction' ||
+    currentPage === 'quick-tickets' ||
     currentPage === 'admin' ||
     currentPage === 'scanner' ||
     currentPage === 'helpdesk';
@@ -299,8 +312,13 @@ export function App() {
           />
         )}
 
-        {/* DEDICATED TICKET DETAILS CORRECTION VIEW (/tickets-correction) */}
-        {currentPage === 'tickets-correction' ? (
+        {/* DEDICATED QUICK TICKETS VIEW (/quick-tickets) */}
+        {currentPage === 'quick-tickets' ? (
+          <QuickTicketsPage
+            onOpenTickets={() => handleNavigate('tickets')}
+            onBackToHome={() => handleNavigate('home', 'top')}
+          />
+        ) : currentPage === 'tickets-correction' ? (
           <TicketsCorrectionPage
             onOpenTickets={() => handleNavigate('tickets')}
             onBackToHome={() => handleNavigate('home', 'top')}
