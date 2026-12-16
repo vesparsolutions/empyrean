@@ -29,7 +29,14 @@ interface VerifiedRow {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const VIP_UTR_CODES = new Set(['0XS4K-91AF', '0XV9M-42KP', '0XE7R-63QT', '0XN2L-85WX']);
+const VIP_UTR_CODES = new Set([
+  '0XS4K-91AF',
+  '0XV9M-42KP',
+  '0XE7R-63QT',
+  '0XN2L-85WX',
+  '0XK4P-78MZ',
+  '0XT8B-39JY',
+]);
 
 function parseBody(rawBody: unknown): Record<string, unknown> {
   if (!rawBody) return {};

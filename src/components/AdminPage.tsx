@@ -818,7 +818,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   const VIP_UTR_CODES = useMemo(
-    () => new Set(['0XS4K-91AF', '0XV9M-42KP', '0XE7R-63QT', '0XN2L-85WX']),
+    () =>
+      new Set([
+        '0XS4K-91AF',
+        '0XV9M-42KP',
+        '0XE7R-63QT',
+        '0XN2L-85WX',
+        '0XK4P-78MZ',
+        '0XT8B-39JY',
+      ]),
+    []
+  );
+
+  const VIP_EMAIL_ENABLED_UTR_CODES = useMemo(
+    () => new Set(['0XE7R-63QT', '0XK4P-78MZ', '0XT8B-39JY']),
     []
   );
 
@@ -1735,7 +1748,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     )}
                                   </button>
 
-                                  {(!isVipUtr(group.utr) || group.utr.trim().toUpperCase() === '0XE7R-63QT') && (
+                                  {(!isVipUtr(group.utr) ||
+                                    VIP_EMAIL_ENABLED_UTR_CODES.has(
+                                      group.utr.trim().toUpperCase()
+                                    )) && (
                                     <>
                                       {allSentInGroup && !isBatchSending && (
                                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-semibold">
