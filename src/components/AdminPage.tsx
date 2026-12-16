@@ -32,6 +32,7 @@ import {
   moveUnverifiedBooking,
   deleteAdminTicketRecord,
   sendVerifiedTicketEmail,
+  sendVerifiedTicketEmailsBundle,
   fetchIssuedQrTokens,
   ensureAndSaveTicketQrToken,
   type SupabaseTicketRow,
@@ -462,46 +463,110 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setActionBanner(null);
 
     let successCount = 0;
+    let processedCount = 0;
     let firstError: string | null = null;
+    const isVipGroup = isVipUtr(entries[0]?.utr_number || '');
 
-    for (let i = 0; i < targets.length; i++) {
-      const entry = targets[i];
-      const result = await sendVerifiedTicketEmail(
-        entry.id,
-        session.access_token,
-        Boolean(entry.email_sent) || resendAll
-      );
+    if (isVipGroup) {
+      // Bundle VIP tickets sharing the exact same email into a single email with all PDFs attached
+      const emailBuckets: TicketRecordRow[][] = [];
+      const bucketIdxByEmail = new Map<string, number>();
 
-      if (!result.success) {
-        firstError = firstError || result.errorMessage || `Failed sending to ${entry.email}.`;
-        setVerifiedRows((prev) =>
-          prev.map((r) =>
-            r.id === entry.id
-              ? { ...r, email_error: result.errorMessage || 'Failed to send ticket email.' }
-              : r
-          )
-        );
-      } else {
-        successCount += 1;
-        if (result.qrCodeId) {
-          setIssuedQrTokens((prev) => ({ ...prev, [entry.id]: result.qrCodeId! }));
+      for (const entry of targets) {
+        const emailKey = entry.email.trim().toLowerCase();
+        const existingIdx = bucketIdxByEmail.get(emailKey);
+        if (existingIdx !== undefined) {
+          emailBuckets[existingIdx].push(entry);
+        } else {
+          bucketIdxByEmail.set(emailKey, emailBuckets.length);
+          emailBuckets.push([entry]);
         }
-        setVerifiedRows((prev) =>
-          prev.map((r) =>
-            r.id === entry.id
-              ? {
-                  ...r,
-                  email_sent: true,
-                  email_sent_at: result.emailSentAt || new Date().toISOString(),
-                  resend_email_id: result.resendEmailId || r.resend_email_id || null,
-                  email_error: null,
-                }
-              : r
-          )
-        );
       }
 
-      setBatchSendState({ groupKey, done: i + 1, total: targets.length });
+      for (const bucket of emailBuckets) {
+        const bucketIds = bucket.map((b) => b.id);
+        const bucketResend = resendAll || bucket.some((b) => Boolean(b.email_sent));
+        const result =
+          bucket.length > 1
+            ? await sendVerifiedTicketEmailsBundle(bucketIds, session.access_token, bucketResend)
+            : await sendVerifiedTicketEmail(bucket[0].id, session.access_token, bucketResend);
+
+        if (!result.success) {
+          firstError = firstError || result.errorMessage || `Failed sending to ${bucket[0].email}.`;
+          const idSet = new Set(bucketIds);
+          setVerifiedRows((prev) =>
+            prev.map((r) =>
+              idSet.has(r.id)
+                ? { ...r, email_error: result.errorMessage || 'Failed to send ticket email.' }
+                : r
+            )
+          );
+        } else {
+          successCount += bucket.length;
+          if (result.issuedTokens) {
+            setIssuedQrTokens((prev) => ({ ...prev, ...result.issuedTokens }));
+          } else if (result.qrCodeId) {
+            setIssuedQrTokens((prev) => ({ ...prev, [bucket[0].id]: result.qrCodeId! }));
+          }
+          const idSet = new Set(bucketIds);
+          setVerifiedRows((prev) =>
+            prev.map((r) =>
+              idSet.has(r.id)
+                ? {
+                    ...r,
+                    email_sent: true,
+                    email_sent_at: result.emailSentAt || new Date().toISOString(),
+                    resend_email_id: result.resendEmailId || r.resend_email_id || null,
+                    email_error: null,
+                  }
+                : r
+            )
+          );
+        }
+
+        processedCount += bucket.length;
+        setBatchSendState({ groupKey, done: processedCount, total: targets.length });
+      }
+    } else {
+      for (let i = 0; i < targets.length; i++) {
+        const entry = targets[i];
+        const result = await sendVerifiedTicketEmail(
+          entry.id,
+          session.access_token,
+          Boolean(entry.email_sent) || resendAll
+        );
+
+        if (!result.success) {
+          firstError = firstError || result.errorMessage || `Failed sending to ${entry.email}.`;
+          setVerifiedRows((prev) =>
+            prev.map((r) =>
+              r.id === entry.id
+                ? { ...r, email_error: result.errorMessage || 'Failed to send ticket email.' }
+                : r
+            )
+          );
+        } else {
+          successCount += 1;
+          if (result.qrCodeId) {
+            setIssuedQrTokens((prev) => ({ ...prev, [entry.id]: result.qrCodeId! }));
+          }
+          setVerifiedRows((prev) =>
+            prev.map((r) =>
+              r.id === entry.id
+                ? {
+                    ...r,
+                    email_sent: true,
+                    email_sent_at: result.emailSentAt || new Date().toISOString(),
+                    resend_email_id: result.resendEmailId || r.resend_email_id || null,
+                    email_error: null,
+                  }
+                : r
+            )
+          );
+        }
+
+        setBatchSendState({ groupKey, done: i + 1, total: targets.length });
+      }
     }
 
     setBatchSendState(null);
@@ -1366,45 +1431,49 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                     </span>
                                   )}
 
-                                  {isSendingRow ? (
-                                    <button
-                                      type="button"
-                                      disabled
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f172a] opacity-65 text-white text-xs font-semibold cursor-not-allowed"
-                                    >
-                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                      <span>Sending...</span>
-                                    </button>
-                                  ) : isEmailSent ? (
-                                    <button
-                                      type="button"
-                                      disabled={sendingId !== null || batchSendState !== null}
-                                      onClick={() => handleSendTicket(row, true)}
-                                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-900 disabled:opacity-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
-                                      title={`Resend ticket PDF to ${row.email}`}
-                                    >
-                                      <RefreshCw className="w-3.5 h-3.5" />
-                                      <span>Resend Ticket</span>
-                                    </button>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      disabled={sendingId !== null || batchSendState !== null}
-                                      onClick={() => handleSendTicket(row, false)}
-                                      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer ${
-                                        hasSendFailure
-                                          ? 'bg-red-600 hover:bg-red-700'
-                                          : 'bg-[#0f172a] hover:bg-black'
-                                      }`}
-                                      title={
-                                        hasSendFailure
-                                          ? `Previous attempt failed: ${row.email_error}`
-                                          : `Send ticket PDF to ${row.email}`
-                                      }
-                                    >
-                                      <Send className="w-3.5 h-3.5" />
-                                      <span>{hasSendFailure ? 'Retry Send' : 'Send Ticket'}</span>
-                                    </button>
+                                  {!(isNested && isVipUtr(row.utr_number)) && (
+                                    <>
+                                      {isSendingRow ? (
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#0f172a] opacity-65 text-white text-xs font-semibold cursor-not-allowed"
+                                        >
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                          <span>Sending...</span>
+                                        </button>
+                                      ) : isEmailSent ? (
+                                        <button
+                                          type="button"
+                                          disabled={sendingId !== null || batchSendState !== null}
+                                          onClick={() => handleSendTicket(row, true)}
+                                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-900 disabled:opacity-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
+                                          title={`Resend ticket PDF to ${row.email}`}
+                                        >
+                                          <RefreshCw className="w-3.5 h-3.5" />
+                                          <span>Resend Ticket</span>
+                                        </button>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          disabled={sendingId !== null || batchSendState !== null}
+                                          onClick={() => handleSendTicket(row, false)}
+                                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer ${
+                                            hasSendFailure
+                                              ? 'bg-red-600 hover:bg-red-700'
+                                              : 'bg-[#0f172a] hover:bg-black'
+                                          }`}
+                                          title={
+                                            hasSendFailure
+                                              ? `Previous attempt failed: ${row.email_error}`
+                                              : `Send ticket PDF to ${row.email}`
+                                          }
+                                        >
+                                          <Send className="w-3.5 h-3.5" />
+                                          <span>{hasSendFailure ? 'Retry Send' : 'Send Ticket'}</span>
+                                        </button>
+                                      )}
+                                    </>
                                   )}
 
                                   {/* Three-dots Action Menu */}
@@ -1696,7 +1765,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 hover:border-slate-900 disabled:opacity-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer"
                                         >
                                           <RefreshCw className="w-3.5 h-3.5" />
-                                          <span>Resend All ({group.rows.length})</span>
+                                          <span>
+                                            {isVipUtr(group.utr) ? 'Resend Bundle' : 'Resend All'} ({group.rows.length})
+                                          </span>
                                         </button>
                                       ) : (
                                         <button
@@ -1709,7 +1780,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                                         >
                                           <Send className="w-3.5 h-3.5" />
                                           <span>
-                                            Send to All ({group.rows.length - sentCountInGroup})
+                                            {isVipUtr(group.utr) ? 'Send Bundle' : 'Send to All'} ({group.rows.length - sentCountInGroup})
                                           </span>
                                         </button>
                                       )}

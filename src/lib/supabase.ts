@@ -154,8 +154,10 @@ export async function fetchAdminTableRecords(
 export interface SendTicketEmailResponse {
   success: boolean;
   verifiedId?: number;
+  verifiedIds?: number[];
   email?: string;
   qrCodeId?: string;
+  issuedTokens?: Record<number, string>;
   resendEmailId?: string;
   emailSentAt?: string;
   warning?: string;
@@ -204,6 +206,64 @@ export async function sendVerifiedTicketEmail(
       verifiedId: json.verifiedId,
       email: json.email,
       qrCodeId: json.qrCodeId,
+      resendEmailId: json.resendEmailId,
+      emailSentAt: json.emailSentAt,
+      warning: json.warning,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      errorMessage: err instanceof Error ? err.message : 'Network error contacting send-ticket API.',
+    };
+  }
+}
+
+/**
+ * Triggers `/api/send-ticket` for a bundle of VIP tickets sharing the exact same email address,
+ * attaching all ticket PDFs into a single email.
+ */
+export async function sendVerifiedTicketEmailsBundle(
+  verifiedIds: number[],
+  accessToken: string,
+  resend: boolean = false
+): Promise<SendTicketEmailResponse> {
+  try {
+    const res = await fetch('/api/send-ticket', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ verifiedIds, resend }),
+    });
+
+    const json = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      verifiedId?: number;
+      verifiedIds?: number[];
+      email?: string;
+      qrCodeId?: string;
+      issuedTokens?: Record<number, string>;
+      resendEmailId?: string;
+      emailSentAt?: string;
+      warning?: string;
+      error?: string;
+    };
+
+    if (!res.ok || !json.success) {
+      return {
+        success: false,
+        errorMessage: json.error || `Request failed with status ${res.status}.`,
+      };
+    }
+
+    return {
+      success: true,
+      verifiedId: json.verifiedId,
+      verifiedIds: json.verifiedIds,
+      email: json.email,
+      qrCodeId: json.qrCodeId,
+      issuedTokens: json.issuedTokens,
       resendEmailId: json.resendEmailId,
       emailSentAt: json.emailSentAt,
       warning: json.warning,

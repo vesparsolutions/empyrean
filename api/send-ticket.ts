@@ -29,6 +29,7 @@ interface VerifiedRow {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const VIP_UTR_CODES = new Set(['0XS4K-91AF', '0XV9M-42KP', '0XE7R-63QT', '0XN2L-85WX']);
 
 function parseBody(rawBody: unknown): Record<string, unknown> {
   if (!rawBody) return {};
@@ -118,35 +119,38 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // 2. Validate request body
+  // 2. Validate request body (supports single `verifiedId` or VIP-only `verifiedIds` bundle)
   const body = parseBody(req.body);
-  const verifiedId = Number(body.verifiedId);
   const isResend = body.resend === true;
+  const rawIds = Array.isArray(body.verifiedIds) ? body.verifiedIds : [body.verifiedId];
+  const requestedIds = Array.from(
+    new Set(rawIds.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0))
+  );
 
-  if (!Number.isInteger(verifiedId) || verifiedId <= 0) {
+  if (requestedIds.length === 0 || requestedIds.length !== rawIds.length) {
     return res.status(400).json({
       success: false,
-      error: 'Please provide a valid positive integer "verifiedId".',
+      error: 'Please provide valid positive integer "verifiedId" or "verifiedIds".',
     });
   }
+
+  const isBundle = requestedIds.length > 1;
 
   // 3. Atomic backend duplicate-send & concurrency lock using RLS-enforced admin client
   const lockMarker = `sending:${Date.now()}:${crypto.randomUUID()}`;
   let lockQuery = userSupabase
     .from('verified')
     .update({ email_error: lockMarker })
-    .eq('id', verifiedId)
+    .in('id', requestedIds)
     .or('email_error.is.null,email_error.not.like.sending:%');
 
   if (!isResend) {
     lockQuery = lockQuery.eq('email_sent', false);
   }
 
-  const { data: lockedRow, error: lockError } = await lockQuery
-    .select(
-      'id, name, email, mobile, college, ticket_id, utr_number, email_sent, email_sent_at, resend_email_id, email_error'
-    )
-    .maybeSingle();
+  const { data: lockedRowsRaw, error: lockError } = await lockQuery.select(
+    'id, name, email, mobile, college, ticket_id, utr_number, email_sent, email_sent_at, resend_email_id, email_error'
+  );
 
   if (lockError) {
     const isPermDenied =
@@ -159,13 +163,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  if (!lockedRow) {
-    // Determine whether the row doesn't exist in `verified` (not approved) or was already sent/locked
-    const { data: existingRow, error: lookupErr } = await userSupabase
+  const lockedRows = (lockedRowsRaw || []) as VerifiedRow[];
+
+  if (lockedRows.length !== requestedIds.length) {
+    // Release any partial locks acquired before failing
+    if (lockedRows.length > 0) {
+      await userSupabase
+        .from('verified')
+        .update({ email_error: null })
+        .in(
+          'id',
+          lockedRows.map((r) => r.id)
+        )
+        .eq('email_error', lockMarker);
+    }
+
+    const { data: existingRows, error: lookupErr } = await userSupabase
       .from('verified')
       .select('id, email_sent, email_error')
-      .eq('id', verifiedId)
-      .maybeSingle();
+      .in('id', requestedIds);
 
     if (lookupErr) {
       return res.status(403).json({
@@ -174,21 +190,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    if (!existingRow) {
+    if (!existingRows || existingRows.length < requestedIds.length) {
       return res.status(404).json({
         success: false,
         error: 'Approved registration not found in verified table.',
       });
     }
 
-    if (typeof existingRow.email_error === 'string' && existingRow.email_error.startsWith('sending:')) {
+    if (
+      existingRows.some(
+        (r) => typeof r.email_error === 'string' && r.email_error.startsWith('sending:')
+      )
+    ) {
       return res.status(409).json({
         success: false,
         error: 'This ticket email is already being sent. Please wait a moment.',
       });
     }
 
-    if (existingRow.email_sent && !isResend) {
+    if (existingRows.some((r) => r.email_sent) && !isResend) {
       return res.status(409).json({
         success: false,
         error: 'Ticket email has already been sent. Use Resend Ticket to send again.',
@@ -201,104 +221,133 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  const record = lockedRow as VerifiedRow;
-  const previousError = null;
+  const lockedIds = lockedRows.map((r) => r.id);
 
   const releaseLockWithError = async (message: string | null) => {
     await userSupabase
       .from('verified')
       .update({ email_error: message })
-      .eq('id', record.id)
+      .in('id', lockedIds)
       .eq('email_error', lockMarker);
   };
 
   try {
+    // Enforce VIP-only & same-email rule for multi-ticket bundles
+    if (isBundle) {
+      const allVip = lockedRows.every((r) =>
+        VIP_UTR_CODES.has((r.utr_number || '').trim().toUpperCase())
+      );
+      if (!allVip) {
+        const msg = 'Bundled multi-ticket emails are only permitted for VIP UTR codes.';
+        await releaseLockWithError(msg);
+        return res.status(400).json({ success: false, error: msg });
+      }
+      const uniqueEmails = new Set(lockedRows.map((r) => (r.email || '').trim().toLowerCase()));
+      if (uniqueEmails.size !== 1) {
+        const msg = 'All bundled tickets must share the exact same recipient email address.';
+        await releaseLockWithError(msg);
+        return res.status(400).json({ success: false, error: msg });
+      }
+    }
+
+    const primaryRecord = lockedRows[0];
+
     // 4. Validate recipient email stored on the verified registration
-    const recipientEmail = (record.email || '').trim();
+    const recipientEmail = (primaryRecord.email || '').trim();
     if (!recipientEmail || !EMAIL_REGEX.test(recipientEmail)) {
       const msg = 'Registration has an invalid or missing email address.';
       await releaseLockWithError(msg);
       return res.status(400).json({ success: false, error: msg });
     }
 
-    // 5. Resolve ticket type & reuse existing QR token (NEVER generate or regenerate a QR token)
-    const { data: ticketRow } = await userSupabase
-      .from('tickets')
-      .select('id, ticket')
-      .eq('id', record.ticket_id)
-      .maybeSingle();
+    // 5. Resolve ticket types, QR tokens & generate all PDFs
+    const attachments: { filename: string; content: Buffer }[] = [];
+    const usedFilenames = new Map<string, number>();
+    const issuedTokens: Record<number, string> = {};
 
-    const passTable = resolvePassTableServer(
-      record.ticket_id,
-      ticketRow?.ticket ? String(ticketRow.ticket) : undefined
-    );
-    if (!passTable) {
-      const msg = `Unknown ticket type (ticket_id=${record.ticket_id}).`;
-      await releaseLockWithError(msg);
-      return res.status(400).json({ success: false, error: msg });
-    }
+    for (const record of lockedRows) {
+      const { data: ticketRow } = await userSupabase
+        .from('tickets')
+        .select('id, ticket')
+        .eq('id', record.ticket_id)
+        .maybeSingle();
 
-    const { data: passRow, error: passErr } = await userSupabase
-      .from(passTable)
-      .select('qr_code_id')
-      .eq('verified_id', record.id)
-      .maybeSingle();
+      const passTable = resolvePassTableServer(
+        record.ticket_id,
+        ticketRow?.ticket ? String(ticketRow.ticket) : undefined
+      );
+      if (!passTable) {
+        const msg = `Unknown ticket type (ticket_id=${record.ticket_id}).`;
+        await releaseLockWithError(msg);
+        return res.status(400).json({ success: false, error: msg });
+      }
 
-    if (passErr) {
-      const msg = `Could not look up QR pass in ${passTable}: ${passErr.message}`;
-      await releaseLockWithError(msg);
-      return res.status(500).json({ success: false, error: msg });
-    }
+      const { data: passRow, error: passErr } = await userSupabase
+        .from(passTable)
+        .select('qr_code_id')
+        .eq('verified_id', record.id)
+        .maybeSingle();
 
-    let qrCodeId = passRow?.qr_code_id ? String(passRow.qr_code_id) : '';
-
-    // Issue & save a unique QR token into the pass table if not yet issued (same properties as Download Ticket)
-    if (!qrCodeId) {
-      const newToken = crypto.randomUUID();
-      const { error: insertPassErr } = await userSupabase.from(passTable).insert([
-        {
-          verified_id: record.id,
-          name: record.name,
-          email: record.email,
-          ticket_id: Number(record.ticket_id),
-          qr_code_id: newToken,
-        },
-      ]);
-
-      if (insertPassErr) {
-        const msg = `Failed saving QR pass to ${passTable}: ${insertPassErr.message}`;
+      if (passErr) {
+        const msg = `Could not look up QR pass in ${passTable}: ${passErr.message}`;
         await releaseLockWithError(msg);
         return res.status(500).json({ success: false, error: msg });
       }
 
-      qrCodeId = newToken;
+      let qrCodeId = passRow?.qr_code_id ? String(passRow.qr_code_id) : '';
+
+      if (!qrCodeId) {
+        const newToken = crypto.randomUUID();
+        const { error: insertPassErr } = await userSupabase.from(passTable).insert([
+          {
+            verified_id: record.id,
+            name: record.name,
+            email: record.email,
+            ticket_id: Number(record.ticket_id),
+            qr_code_id: newToken,
+          },
+        ]);
+
+        if (insertPassErr) {
+          const msg = `Failed saving QR pass to ${passTable}: ${insertPassErr.message}`;
+          await releaseLockWithError(msg);
+          return res.status(500).json({ success: false, error: msg });
+        }
+
+        qrCodeId = newToken;
+      }
+
+      issuedTokens[record.id] = qrCodeId;
+
+      const pdfBuffer = await generateTicketPdfBuffer({
+        token: qrCodeId,
+        passTable,
+      });
+
+      const safeBuyerName =
+        record.name
+          .trim()
+          .replace(/[<>:"/\\|?*]+/g, '')
+          .replace(/\s+/g, '_') || 'Delegate';
+      const baseFilename = `${safeBuyerName}_Empyrean.pdf`;
+      const count = usedFilenames.get(baseFilename) || 0;
+      const pdfFilename =
+        count > 0 ? baseFilename.replace(/\.pdf$/i, `_${record.id}.pdf`) : baseFilename;
+      usedFilenames.set(baseFilename, count + 1);
+
+      attachments.push({
+        filename: pdfFilename,
+        content: pdfBuffer,
+      });
     }
 
-    // 6. Generate exact ticket PDF on server & attach via Resend
-    const pdfBuffer = await generateTicketPdfBuffer({
-      token: qrCodeId,
-      passTable,
-    });
-
-    const safeBuyerName =
-      record.name
-        .trim()
-        .replace(/[<>:"/\\|?*]+/g, '')
-        .replace(/\s+/g, '_') || 'Delegate';
-    const pdfFilename = `${safeBuyerName}_Empyrean.pdf`;
-
-    const { subject, html, text } = buildTicketConfirmationEmail(record.name);
+    const { subject, html, text } = buildTicketConfirmationEmail(primaryRecord.name);
     const sendResult = await sendEmail({
       to: recipientEmail,
       subject,
       html,
       text,
-      attachments: [
-        {
-          filename: pdfFilename,
-          content: pdfBuffer,
-        },
-      ],
+      attachments,
     });
 
     if (!sendResult.success) {
@@ -320,14 +369,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         resend_email_id: sendResult.id || null,
         email_error: null,
       })
-      .eq('id', record.id);
+      .in('id', lockedIds);
 
     if (updateErr) {
       return res.status(200).json({
         success: true,
-        verifiedId: record.id,
+        verifiedId: primaryRecord.id,
+        verifiedIds: lockedIds,
         email: recipientEmail,
-        qrCodeId,
+        qrCodeId: issuedTokens[primaryRecord.id],
+        issuedTokens,
         resendEmailId: sendResult.id,
         emailSentAt: sentAt,
         warning: `Email accepted by Resend (ID: ${sendResult.id}), but failed saving status: ${updateErr.message}`,
@@ -336,9 +387,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     return res.status(200).json({
       success: true,
-      verifiedId: record.id,
+      verifiedId: primaryRecord.id,
+      verifiedIds: lockedIds,
       email: recipientEmail,
-      qrCodeId,
+      qrCodeId: issuedTokens[primaryRecord.id],
+      issuedTokens,
       resendEmailId: sendResult.id,
       emailSentAt: sentAt,
     });
