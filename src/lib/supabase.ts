@@ -123,7 +123,7 @@ export interface TicketRecordRow {
   email_error?: string | null;
 }
 
-/** Fetches booking rows from `unverified`, `verified`, or `rejected` for authenticated admins. */
+/** Fetches all booking rows from `unverified`, `verified`, or `rejected` using 1000-row pagination. */
 export async function fetchAdminTableRecords(
   table: AdminTicketTable
 ): Promise<{ rows: TicketRecordRow[]; errorMessage?: string }> {
@@ -133,16 +133,31 @@ export async function fetchAdminTableRecords(
         ? 'id, name, email, mobile, college, aadhar, ticket_id, utr_number, email_sent, email_sent_at, resend_email_id, email_error'
         : 'id, name, email, mobile, college, aadhar, ticket_id, utr_number';
 
-    const { data, error } = await supabase
-      .from(table)
-      .select(columns)
-      .order('id', { ascending: false });
+    const PAGE_SIZE = 1000;
+    const allRows: TicketRecordRow[] = [];
+    let from = 0;
 
-    if (error) {
-      return { rows: [], errorMessage: error.message };
+    while (true) {
+      const { data, error } = await supabase
+        .from(table)
+        .select(columns)
+        .order('id', { ascending: false })
+        .range(from, from + PAGE_SIZE - 1);
+
+      if (error) {
+        return { rows: [], errorMessage: error.message };
+      }
+
+      const chunk = ((data as unknown) as TicketRecordRow[]) || [];
+      allRows.push(...chunk);
+
+      if (chunk.length < PAGE_SIZE) {
+        break;
+      }
+      from += PAGE_SIZE;
     }
 
-    return { rows: ((data as unknown) as TicketRecordRow[]) || [] };
+    return { rows: allRows };
   } catch (err) {
     return {
       rows: [],
@@ -426,19 +441,32 @@ function generateUniqueQrToken(): string {
   });
 }
 
-/** Fetches map of `verified_id -> qr_code_id` across all 6 sorted pass tables. */
+/** Fetches map of `verified_id -> qr_code_id` across all sorted pass tables (paginated past 1000 rows). */
 export async function fetchIssuedQrTokens(): Promise<Record<number, string>> {
   const issued: Record<number, string> = {};
+  const PAGE_SIZE = 1000;
+
   await Promise.all(
     ALL_TICKET_PASS_TABLES.map(async (table) => {
       try {
-        const { data } = await supabase.from(table).select('verified_id, qr_code_id');
-        if (Array.isArray(data)) {
+        let from = 0;
+        while (true) {
+          const { data, error } = await supabase
+            .from(table)
+            .select('verified_id, qr_code_id')
+            .order('id', { ascending: true })
+            .range(from, from + PAGE_SIZE - 1);
+
+          if (error || !Array.isArray(data)) break;
+
           data.forEach((row: { verified_id?: number; qr_code_id?: string }) => {
             if (row.verified_id && row.qr_code_id) {
               issued[Number(row.verified_id)] = row.qr_code_id;
             }
           });
+
+          if (data.length < PAGE_SIZE) break;
+          from += PAGE_SIZE;
         }
       } catch {
         // Ignore tables not yet permitted
