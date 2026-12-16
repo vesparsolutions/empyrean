@@ -591,6 +591,7 @@ export async function createQuickTicket(
     const verifiedPayload: Record<string, unknown> = {
       name: trimmedName,
       email: trimmedEmail,
+      ticket_id: 1,
       utr_number: utrCode,
     };
     if (aadharDigits.length === 12) {
@@ -614,6 +615,7 @@ export async function createQuickTicket(
       verified_id: verifiedRow.id,
       name: trimmedName,
       email: trimmedEmail,
+      ticket_id: 1,
       qr_code_id: qrCodeId,
     };
 
