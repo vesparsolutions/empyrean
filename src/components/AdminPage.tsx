@@ -919,10 +919,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const getEffectivePrice = useCallback(
     (row: TicketRecordRow) => {
-      if (isVipUtr(row.utr_number)) return 0;
+      if (isVipUtr(row.utr_number) || isQuickTicketUtr(row.utr_number)) return 0;
       return Number(ticketCatalog[Number(row.ticket_id)]?.price || 0);
     },
-    [ticketCatalog, isVipUtr]
+    [ticketCatalog, isVipUtr, isQuickTicketUtr]
   );
 
   const sumAmounts = useCallback(
@@ -1481,7 +1481,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                       ) => {
                         const ticketInfo = ticketCatalog[Number(row.ticket_id)];
                         const ticketName = ticketInfo?.ticket || `Ticket #${row.ticket_id}`;
-                        const amountPaid = ticketInfo ? Number(ticketInfo.price) : 0;
+                        const amountPaid = getEffectivePrice(row);
                         const isRowBusy = processingId === row.id;
                         const isDownloadingRow = downloadingId === row.id;
                         const isSendingRow = sendingId === row.id;
