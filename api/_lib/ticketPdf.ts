@@ -102,9 +102,16 @@ function buildBrandedQrSvg(token: string, logoDataUri: string): string {
   return parts.join('');
 }
 
+const compressedTemplateCache = new Map<
+  string,
+  { jpegBuffer: Buffer; width: number; height: number }
+>();
+
 /**
  * Generates the exact Empyrean 2026 landscape PDF ticket buffer on the server,
  * matching the template artwork, (1739, 408) stub QR placement, and jsPDF layout.
+ * Compresses the background template to JPEG via sharp so multi-ticket email bundles
+ * stay well under Resend's 40MB attachment limit while preserving a lossless sharp QR.
  */
 export async function generateTicketPdfBuffer(params: {
   token: string;
@@ -115,18 +122,30 @@ export async function generateTicketPdfBuffer(params: {
   const templatePath = path.join(publicDir, 'ticket-templates', templateFile);
   const logoPath = path.join(publicDir, 'vespar-qr.png');
 
-  const [templateBuffer, logoBuffer] = await Promise.all([
-    fs.promises.readFile(templatePath),
-    fs.promises.readFile(logoPath),
-  ]);
+  const logoBuffer = await fs.promises.readFile(logoPath);
+  let cachedTemplate = compressedTemplateCache.get(templateFile);
+  if (!cachedTemplate) {
+    const templateBuffer = await fs.promises.readFile(templatePath);
+    const meta = await sharp(templateBuffer).metadata();
+    const jpegBuffer = await sharp(templateBuffer)
+      .jpeg({ quality: 80, mozjpeg: true })
+      .toBuffer();
+    cachedTemplate = {
+      jpegBuffer,
+      width: meta.width || 1920,
+      height: meta.height || 819,
+    };
+    compressedTemplateCache.set(templateFile, cachedTemplate);
+  }
 
   const logoDataUri = `data:image/png;base64,${logoBuffer.toString('base64')}`;
   const qrSvg = buildBrandedQrSvg(params.token, logoDataUri);
-  const qrPngBuffer = await sharp(Buffer.from(qrSvg)).png().toBuffer();
+  const qrPngBuffer = await sharp(Buffer.from(qrSvg))
+    .png({ compressionLevel: 9, palette: true })
+    .toBuffer();
 
-  const meta = await sharp(templateBuffer).metadata();
-  const ticketWidth = meta.width || 1920;
-  const ticketHeight = meta.height || 819;
+  const ticketWidth = cachedTemplate.width;
+  const ticketHeight = cachedTemplate.height;
 
   // Match AdminPage.tsx exact stub coordinates:
   // Measured stub interior: X=1600..1878 (centerX=1739), clear Y=247..569 (centerY=408)
@@ -140,9 +159,10 @@ export async function generateTicketPdfBuffer(params: {
     unit: 'px',
     format: [ticketWidth, ticketHeight],
     hotfixes: ['px_scaling'],
+    compress: true,
   });
 
-  pdf.addImage(new Uint8Array(templateBuffer), 'PNG', 0, 0, ticketWidth, ticketHeight);
+  pdf.addImage(new Uint8Array(cachedTemplate.jpegBuffer), 'JPEG', 0, 0, ticketWidth, ticketHeight);
   pdf.setFillColor(255, 255, 255);
   pdf.roundedRect(qrX, qrY, qrSize, qrSize, cardRadius, cardRadius, 'F');
   pdf.addImage(new Uint8Array(qrPngBuffer), 'PNG', qrX + 4, qrY + 4, qrSize - 8, qrSize - 8);
