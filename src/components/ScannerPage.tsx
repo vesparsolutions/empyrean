@@ -12,14 +12,17 @@ import {
   X,
   ScanLine,
   Ticket,
+  ShieldAlert,
 } from 'lucide-react';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import type { Session } from '@supabase/supabase-js';
 import {
   supabase,
   verifyAndCheckInQr,
+  fetchCurrentUserRolePermissions,
   type ScannerDay,
   type QrScanVerificationResult,
+  type RolePermissions,
 } from '../lib/supabase';
 
 export interface ScannerPageProps {
@@ -78,6 +81,8 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
 }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [roleLoading, setRoleLoading] = useState<boolean>(false);
+  const [rolePermissions, setRolePermissions] = useState<RolePermissions | null>(null);
   const [loginEmail, setLoginEmail] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
@@ -128,9 +133,29 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     };
   }, []);
 
-  // Load camera list once authenticated
   useEffect(() => {
-    if (!session) return;
+    let mounted = true;
+    if (!session?.user?.id) {
+      setRolePermissions(null);
+      setRoleLoading(false);
+      return;
+    }
+
+    setRoleLoading(true);
+    fetchCurrentUserRolePermissions(session.user.id).then((perms) => {
+      if (!mounted) return;
+      setRolePermissions(perms);
+      setRoleLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [session]);
+
+  // Load camera list once authenticated & authorized for Scanner
+  useEffect(() => {
+    if (!session || !rolePermissions?.canAccessScanner) return;
     let mounted = true;
     Html5Qrcode.getCameras()
       .then((devices) => {
@@ -354,6 +379,7 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   const handleSignOut = async () => {
     await stopCamera();
     await supabase.auth.signOut();
+    setRolePermissions(null);
     setScanResult(null);
     setScanHistory([]);
   };
@@ -491,6 +517,82 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     );
   }
 
+  if (roleLoading) {
+    return (
+      <div className="min-h-screen bg-white text-slate-900 font-body flex items-center justify-center">
+        <div className="flex items-center gap-2.5 text-sm text-slate-500">
+          <Loader2 className="w-4 h-4 animate-spin" />
+          <span>Verifying scanner permissions...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!rolePermissions?.canAccessScanner) {
+    return (
+      <div className="min-h-screen bg-white text-slate-900 font-body antialiased flex flex-col">
+        <header className="w-full bg-white border-b border-slate-100">
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="flex items-center cursor-pointer focus:outline-none"
+              title="Back to Empyrean Website"
+            >
+              <img
+                src="/assets/empyrean/logo-empyrean.webp"
+                alt="Empyrean — Annual Fest of IIM Jammu"
+                className="h-10 sm:h-12 w-auto object-contain"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f172a] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md bg-[#f8fafc] border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-600">
+              <ShieldAlert className="w-4 h-4" />
+              <span>Access Denied</span>
+            </div>
+            <h1 className="mt-2 text-xl sm:text-2xl font-bold text-slate-900">
+              Scanner Role Required
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+              Signed in as <span className="font-semibold text-slate-900">{session.user.email}</span>.
+              This account does not have an assigned role (1, 2, or 3) in <code className="font-mono">user_roles</code>.
+            </p>
+            {rolePermissions?.errorMessage && (
+              <p className="mt-2 text-xs text-red-600 font-medium">
+                {rolePermissions.errorMessage}
+              </p>
+            )}
+            <div className="mt-4 p-3 rounded-xl bg-white border border-slate-200 text-[11px] font-mono text-slate-600 break-all">
+              UID: {session.user.id}
+            </div>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="mt-5 w-full py-2.5 rounded-lg bg-[#0f172a] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sign Out</span>
+            </button>
+          </div>
+          <PoweredByVespar />
+        </main>
+      </div>
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // AUTHENTICATED QR SCANNER INTERFACE
   // ---------------------------------------------------------------------------
@@ -521,6 +623,11 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {rolePermissions?.roleId && (
+              <span className="hidden md:inline-block px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                Role {rolePermissions.roleId} ({rolePermissions.roleName})
+              </span>
+            )}
             {onBackToTickets && (
               <button
                 type="button"

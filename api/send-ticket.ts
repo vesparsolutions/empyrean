@@ -126,6 +126,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
+  // Verify RBAC role from `user_roles` & `roles` (Role 1 or Role 2 required to send tickets)
+  const { data: userRoleRow, error: userRoleErr } = await userSupabase
+    .from('user_roles')
+    .select('role_id')
+    .eq('user_id', authData.user.id)
+    .maybeSingle();
+
+  if (userRoleErr) {
+    return res.status(403).json({
+      success: false,
+      error: `Forbidden: could not verify RBAC role (${userRoleErr.message}).`,
+    });
+  }
+
+  const assignedRoleId = Number(userRoleRow?.role_id);
+  if (assignedRoleId !== 1 && assignedRoleId !== 2) {
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden: your assigned role does not have admin permission to send tickets (Role 1 or 2 required).',
+    });
+  }
+
   // 2. Validate request body (supports single `verifiedId` or VIP-only `verifiedIds` bundle)
   const body = parseBody(req.body);
   const isResend = body.resend === true;

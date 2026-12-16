@@ -123,6 +123,103 @@ export interface TicketRecordRow {
   email_error?: string | null;
 }
 
+export type UserRoleId = 1 | 2 | 3;
+
+export interface RolePermissions {
+  roleId: UserRoleId | null;
+  roleName: string | null;
+  canAccessScanner: boolean;
+  canAccessAdmin: boolean;
+  canAccessQuickTickets: boolean;
+  errorMessage?: string;
+}
+
+/**
+ * Fetches the authenticated user's assigned RBAC role from `user_roles` + `roles`:
+ * - Role 1: Scanner + Admin + Quick Tickets
+ * - Role 2: Scanner + Admin
+ * - Role 3: Scanner only
+ */
+export async function fetchCurrentUserRolePermissions(
+  userId: string
+): Promise<RolePermissions> {
+  const denied = (errorMessage?: string): RolePermissions => ({
+    roleId: null,
+    roleName: null,
+    canAccessScanner: false,
+    canAccessAdmin: false,
+    canAccessQuickTickets: false,
+    errorMessage,
+  });
+
+  if (!userId) return denied();
+
+  try {
+    const { data: userRoleRow, error: userRoleErr } = await supabase
+      .from('user_roles')
+      .select('role_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (userRoleErr) {
+      return denied(userRoleErr.message);
+    }
+
+    if (!userRoleRow?.role_id) {
+      return denied();
+    }
+
+    const roleIdNum = Number(userRoleRow.role_id);
+    const { data: roleDef, error: roleErr } = await supabase
+      .from('roles')
+      .select('id, name, can_scanner, can_admin, can_quick_tickets')
+      .eq('id', roleIdNum)
+      .maybeSingle();
+
+    if (roleErr || !roleDef) {
+      // Fallback to canonical role mapping if `roles` lookup failed
+      if (roleIdNum === 1) {
+        return {
+          roleId: 1,
+          roleName: 'Super Admin',
+          canAccessScanner: true,
+          canAccessAdmin: true,
+          canAccessQuickTickets: true,
+        };
+      }
+      if (roleIdNum === 2) {
+        return {
+          roleId: 2,
+          roleName: 'Admin',
+          canAccessScanner: true,
+          canAccessAdmin: true,
+          canAccessQuickTickets: false,
+        };
+      }
+      if (roleIdNum === 3) {
+        return {
+          roleId: 3,
+          roleName: 'Scanner Staff',
+          canAccessScanner: true,
+          canAccessAdmin: false,
+          canAccessQuickTickets: false,
+        };
+      }
+      return denied(roleErr?.message || `Unknown role ID ${roleIdNum}.`);
+    }
+
+    return {
+      roleId: (roleIdNum === 1 || roleIdNum === 2 || roleIdNum === 3 ? roleIdNum : null),
+      roleName: typeof roleDef.name === 'string' ? roleDef.name : `Role ${roleIdNum}`,
+      canAccessScanner: Boolean(roleDef.can_scanner),
+      canAccessAdmin: Boolean(roleDef.can_admin),
+      canAccessQuickTickets: Boolean(roleDef.can_quick_tickets),
+    };
+  } catch (err) {
+    return denied(err instanceof Error ? err.message : 'Could not verify user role permissions.');
+  }
+}
+
 /** Fetches all booking rows from `unverified`, `verified`, or `rejected` using 1000-row pagination. */
 export async function fetchAdminTableRecords(
   table: AdminTicketTable

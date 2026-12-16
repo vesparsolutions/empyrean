@@ -7,12 +7,16 @@ import {
   Ticket,
   Send,
   Lock,
+  LogOut,
+  ShieldAlert,
 } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import {
   supabase,
   createQuickTicket,
   sendVerifiedTicketEmail,
+  fetchCurrentUserRolePermissions,
+  type RolePermissions,
 } from '../lib/supabase';
 
 export interface QuickTicketsPageProps {
@@ -47,6 +51,8 @@ export const QuickTicketsPage: React.FC<QuickTicketsPageProps> = ({
 }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [authChecking, setAuthChecking] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(false);
+  const [rolePermissions, setRolePermissions] = useState<RolePermissions | null>(null);
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -85,6 +91,33 @@ export const QuickTicketsPage: React.FC<QuickTicketsPageProps> = ({
       subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!session?.user?.id) {
+      setRolePermissions(null);
+      setRoleLoading(false);
+      return;
+    }
+
+    setRoleLoading(true);
+    fetchCurrentUserRolePermissions(session.user.id).then((perms) => {
+      if (!mounted) return;
+      setRolePermissions(perms);
+      setRoleLoading(false);
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [session]);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setRolePermissions(null);
+    setErrorMsg(null);
+    setSuccessInfo(null);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -186,6 +219,12 @@ export const QuickTicketsPage: React.FC<QuickTicketsPageProps> = ({
           </button>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {session && rolePermissions?.roleId && (
+              <span className="hidden md:inline-block px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                Role {rolePermissions.roleId} ({rolePermissions.roleName})
+              </span>
+            )}
+
             {onOpenTickets && (
               <button
                 type="button"
@@ -194,6 +233,17 @@ export const QuickTicketsPage: React.FC<QuickTicketsPageProps> = ({
               >
                 <Ticket className="w-3.5 h-3.5" />
                 <span>Tickets Page</span>
+              </button>
+            )}
+
+            {session && (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f172a] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
               </button>
             )}
 
@@ -213,10 +263,10 @@ export const QuickTicketsPage: React.FC<QuickTicketsPageProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-10 sm:py-14">
-        {authChecking ? (
+        {authChecking || roleLoading ? (
           <div className="flex items-center gap-2 text-xs text-slate-500 py-10">
             <Loader2 className="w-4 h-4 animate-spin" />
-            <span>Checking admin session...</span>
+            <span>{authChecking ? 'Checking admin session...' : 'Verifying Role 1 access...'}</span>
           </div>
         ) : !session ? (
           <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-sm">
@@ -290,6 +340,40 @@ export const QuickTicketsPage: React.FC<QuickTicketsPageProps> = ({
                 )}
               </button>
             </form>
+          </div>
+        ) : !rolePermissions?.canAccessQuickTickets ? (
+          <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-600">
+              <ShieldAlert className="w-4 h-4" />
+              <span>Access Denied</span>
+            </div>
+            <h1 className="mt-2 text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Role 1 Required
+            </h1>
+            <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Your account (<span className="font-semibold text-slate-900">{session.user.email}</span>)
+              {rolePermissions?.roleId
+                ? ` has Role ${rolePermissions.roleId} (${rolePermissions.roleName}), which does not include Quick Tickets access.`
+                : ' does not have an active role assigned in user_roles yet.'}
+            </p>
+            {rolePermissions?.errorMessage && (
+              <p className="mt-2 text-xs text-red-600 font-medium">
+                {rolePermissions.errorMessage}
+              </p>
+            )}
+            <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-600 break-all">
+              UID: {session.user.id}
+            </div>
+            <div className="mt-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex-1 py-2.5 rounded-xl bg-[#0f172a] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out &amp; Switch Account</span>
+              </button>
+            </div>
           </div>
         ) : (
         <div className="w-full max-w-md bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-8 shadow-sm">

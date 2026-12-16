@@ -20,6 +20,7 @@ import {
   Send,
   ChevronDown,
   ChevronRight,
+  ShieldAlert,
 } from 'lucide-react';
 import QRCodeStyling from 'qr-code-styling';
 import { jsPDF } from 'jspdf';
@@ -36,10 +37,12 @@ import {
   fetchIssuedQrTokens,
   ensureAndSaveTicketQrToken,
   QUICK_TICKET_UTR_CODE,
+  fetchCurrentUserRolePermissions,
   type SupabaseTicketRow,
   type TicketRecordRow,
   type AdminTicketTable,
   type TicketPassTable,
+  type RolePermissions,
 } from '../lib/supabase';
 
 const TICKET_TEMPLATE_BY_TABLE: Record<TicketPassTable, string> = {
@@ -134,6 +137,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [roleLoading, setRoleLoading] = useState<boolean>(false);
+  const [rolePermissions, setRolePermissions] = useState<RolePermissions | null>(null);
   const [loginEmail, setLoginEmail] = useState<string>('');
   const [loginPassword, setLoginPassword] = useState<string>('');
   const [loginLoading, setLoginLoading] = useState<boolean>(false);
@@ -243,9 +248,26 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   }, []);
 
   useEffect(() => {
-    if (session) {
-      loadDashboardData();
+    let mounted = true;
+    if (!session?.user?.id) {
+      setRolePermissions(null);
+      setRoleLoading(false);
+      return;
     }
+
+    setRoleLoading(true);
+    fetchCurrentUserRolePermissions(session.user.id).then((perms) => {
+      if (!mounted) return;
+      setRolePermissions(perms);
+      setRoleLoading(false);
+      if (perms.canAccessAdmin) {
+        loadDashboardData();
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
   }, [session, loadDashboardData]);
 
   const handleSignIn = async (e: React.FormEvent) => {
@@ -267,6 +289,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
+    setRolePermissions(null);
     setUnverifiedRows([]);
     setVerifiedRows([]);
     setRejectedRows([]);
@@ -1095,6 +1118,107 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     );
   }
 
+  if (roleLoading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center text-slate-600 text-sm">
+        <Loader2 className="w-5 h-5 animate-spin mr-2" />
+        Verifying admin role permissions...
+      </div>
+    );
+  }
+
+  if (!rolePermissions?.canAccessAdmin) {
+    return (
+      <div className="min-h-screen bg-white text-slate-900 font-body antialiased flex flex-col">
+        <header className="w-full bg-white border-b border-slate-100">
+          <div className="max-w-[1240px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-18 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="flex items-center gap-2.5 cursor-pointer group focus:outline-none"
+              title="Back to Empyrean Website"
+            >
+              <img
+                src="/assets/empyrean/logo-empyrean.webp"
+                alt="Empyrean — Annual Fest of IIM Jammu"
+                className="h-10 sm:h-12 w-auto object-contain"
+              />
+            </button>
+            <div className="flex items-center gap-2.5">
+              {rolePermissions?.canAccessScanner && onOpenScanner && (
+                <button
+                  type="button"
+                  onClick={onOpenScanner}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <ScanLine className="w-3.5 h-3.5" />
+                  <span>Open Gate Scanner</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f172a] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
+          <div className="w-full max-w-md bg-[#f8fafc] border border-slate-200/80 rounded-2xl p-6 sm:p-8 shadow-sm">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-600">
+              <ShieldAlert className="w-4 h-4" />
+              <span>Access Denied</span>
+            </div>
+            <h1 className="mt-2 text-xl sm:text-2xl font-bold text-slate-900">
+              Admin Role Required
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1.5 leading-relaxed">
+              Signed in as <span className="font-semibold text-slate-900">{session.user.email}</span>.{' '}
+              {rolePermissions?.roleId
+                ? `Role ${rolePermissions.roleId} (${rolePermissions.roleName}) only allows access to ${
+                    rolePermissions.canAccessScanner ? 'Gate Scanner' : 'assigned portals'
+                  }.`
+                : 'This account has no assigned role in user_roles yet.'}
+            </p>
+            {rolePermissions?.errorMessage && (
+              <p className="mt-2 text-xs text-red-600 font-medium">
+                {rolePermissions.errorMessage}
+              </p>
+            )}
+            <div className="mt-4 p-3 rounded-xl bg-white border border-slate-200 text-[11px] font-mono text-slate-600 break-all">
+              UID: {session.user.id}
+            </div>
+            <div className="mt-5 flex items-center gap-2.5">
+              {rolePermissions?.canAccessScanner && onOpenScanner && (
+                <button
+                  type="button"
+                  onClick={onOpenScanner}
+                  className="flex-1 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                >
+                  <ScanLine className="w-3.5 h-3.5" />
+                  <span>Go to Gate Scanner</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex-1 py-2.5 rounded-lg bg-[#0f172a] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+          <PoweredByVespar />
+        </main>
+      </div>
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // AUTHENTICATED ADMIN DASHBOARD
   // ---------------------------------------------------------------------------
@@ -1179,8 +1303,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               Review pending UTR submissions and move entries to Verified or Rejected.
             </p>
           </div>
-          <div className="text-xs text-slate-500">
-            Signed in as <span className="font-semibold text-slate-800">{session.user.email}</span>
+          <div className="text-xs text-slate-500 flex items-center gap-2">
+            <span>
+              Signed in as <span className="font-semibold text-slate-800">{session.user.email}</span>
+            </span>
+            {rolePermissions?.roleId && (
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                Role {rolePermissions.roleId}
+              </span>
+            )}
           </div>
         </div>
 
