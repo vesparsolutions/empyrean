@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 export interface SigilBannerData {
@@ -393,14 +393,132 @@ const MobileArtistsHorizontalScroll: React.FC = () => {
   );
 };
 
+const DesktopFallbackSigil: React.FC<{ sigil: SigilBannerData }> = ({ sigil }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = 289;
+    const h = sigil.height;
+    const scale = 2;
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+
+    const svgStr = buildBannerSVGString(sigil, w, h, sigil.chevronH);
+    const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const svgImg = new Image();
+    const photoImg = new Image();
+
+    let svgLoaded = false;
+    let photoLoaded = false;
+
+    const render = () => {
+      if (!svgLoaded) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(svgImg, 0, 0, canvas.width, canvas.height);
+
+      const innerInset = 24 * scale;
+      const padX = innerInset + 8 * scale;
+      const photoX = padX;
+      const photoY = 14 * scale;
+      const photoW = canvas.width - padX * 2;
+      const textAreaH = 72 * scale;
+      const photoH = canvas.height - sigil.chevronH * scale - textAreaH - photoY;
+
+      if (photoLoaded && photoImg.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(photoX, photoY, photoW, photoH);
+        ctx.clip();
+
+        const imgAspect = photoImg.naturalWidth / photoImg.naturalHeight;
+        const boxAspect = photoW / photoH;
+        let drawW = photoW;
+        let drawH = photoH;
+        let drawX = photoX;
+        let drawY = photoY;
+
+        if (imgAspect > boxAspect) {
+          drawH = photoH;
+          drawW = photoH * imgAspect;
+          drawX = photoX - (drawW - photoW) / 2;
+        } else {
+          drawW = photoW;
+          drawH = photoW / imgAspect;
+          drawY = photoY - (drawH - photoH) * 0.15;
+        }
+
+        ctx.filter = 'brightness(0.74) contrast(1.14) saturate(0.9)';
+        ctx.drawImage(photoImg, drawX, drawY, drawW, drawH);
+        ctx.filter = 'none';
+
+        const topFade = ctx.createLinearGradient(0, photoY, 0, photoY + photoH * 0.18);
+        topFade.addColorStop(0, `${sigil.topColor}CC`);
+        topFade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = topFade;
+        ctx.fillRect(photoX, photoY, photoW, photoH * 0.18);
+
+        const fadeStart = photoY + photoH * 0.5;
+        const fadeGrad = ctx.createLinearGradient(0, fadeStart, 0, photoY + photoH);
+        fadeGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        fadeGrad.addColorStop(0.55, `${sigil.midColor}CC`);
+        fadeGrad.addColorStop(1, sigil.midColor);
+        ctx.fillStyle = fadeGrad;
+        ctx.fillRect(photoX, fadeStart, photoW, photoY + photoH - fadeStart + 2);
+        ctx.restore();
+      }
+
+      const textY = photoY + photoH + textAreaH * 0.56;
+      ctx.save();
+      ctx.font = `700 ${Math.round(20 * scale)}px "Cinzel", "Playfair Display", Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+      ctx.shadowBlur = 6 * scale;
+      ctx.shadowOffsetY = 2 * scale;
+      ctx.fillStyle = '#FDE68A';
+      ctx.fillText(sigil.artistName.toUpperCase(), canvas.width / 2, textY);
+      ctx.restore();
+    };
+
+    svgImg.onload = () => {
+      svgLoaded = true;
+      URL.revokeObjectURL(url);
+      render();
+    };
+    photoImg.onload = () => {
+      photoLoaded = true;
+      render();
+    };
+    photoImg.onerror = () => render();
+
+    svgImg.src = url;
+    photoImg.src = sigil.photoUrl;
+  }, [sigil]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="w-full max-w-[289px] h-auto filter drop-shadow-[0_15px_30px_rgba(20,5,8,0.28)]"
+    />
+  );
+};
+
 export const HangingSigilsWebGL: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [webglFailed, setWebglFailed] = useState(false);
 
   useEffect(() => {
     const container = containerRef.current;
     const canvas = canvasRef.current;
-    if (!container || !canvas) return;
+    if (!container || !canvas || webglFailed) return;
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return;
 
     // Dimensions
     const bannerWidth = 289;
@@ -418,12 +536,18 @@ export const HangingSigilsWebGL: React.FC = () => {
     camera.position.set(0, -295, 960);
     camera.lookAt(0, -295, 0);
 
-    const renderer = new THREE.WebGLRenderer({
-      canvas,
-      alpha: true,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglFailed(true);
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2.5));
     renderer.setSize(totalSceneWidth, sceneHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -653,7 +777,7 @@ export const HangingSigilsWebGL: React.FC = () => {
       container.removeEventListener('touchend', handlePointerLeave);
       renderer.dispose();
     };
-  }, []);
+  }, [webglFailed]);
 
   return (
     <div
@@ -667,15 +791,23 @@ export const HangingSigilsWebGL: React.FC = () => {
       {/* Mobile: horizontal scroll-linked 6 artists gallery */}
       <MobileArtistsHorizontalScroll />
 
-      {/* Desktop: 3D WebGL cloth sigils */}
-      <canvas
-        ref={canvasRef}
-        className="hidden md:block max-w-full h-auto cursor-pointer filter drop-shadow-[0_15px_30px_rgba(20,5,8,0.28)]"
-        style={{
-          width: '951px',
-          height: '670px',
-        }}
-      />
+      {/* Desktop: 3D WebGL cloth sigils (or 2D fallback if WebGL is unavailable) */}
+      {webglFailed ? (
+        <div className="hidden md:grid md:grid-cols-3 gap-10 w-full max-w-[951px] justify-items-center items-start">
+          {SIGIL_3D_DATA.map((sigil) => (
+            <DesktopFallbackSigil key={sigil.id} sigil={sigil} />
+          ))}
+        </div>
+      ) : (
+        <canvas
+          ref={canvasRef}
+          className="hidden md:block max-w-full h-auto cursor-pointer filter drop-shadow-[0_15px_30px_rgba(20,5,8,0.28)]"
+          style={{
+            width: '951px',
+            height: '670px',
+          }}
+        />
+      )}
     </div>
   );
 };

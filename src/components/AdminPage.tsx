@@ -473,7 +473,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const bucketIdxByEmail = new Map<string, number>();
 
       for (const entry of targets) {
-        const emailKey = entry.email.trim().toLowerCase();
+        const emailKey = (entry.email || '').trim().toLowerCase();
         const existingIdx = bucketIdxByEmail.get(emailKey);
         if (existingIdx !== undefined) {
           emailBuckets[existingIdx].push(entry);
@@ -823,7 +823,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   );
 
   const isVipUtr = useCallback(
-    (utr: string) => VIP_UTR_CODES.has(utr.trim().toUpperCase()),
+    (utr?: string | null) => VIP_UTR_CODES.has((utr || '').trim().toUpperCase()),
     [VIP_UTR_CODES]
   );
 
@@ -850,11 +850,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     return currentTabRows.filter((row) => {
       const ticketInfo = ticketCatalog[Number(row.ticket_id)];
       return (
-        row.name.toLowerCase().includes(q) ||
-        row.email.toLowerCase().includes(q) ||
-        row.mobile.toLowerCase().includes(q) ||
-        row.college.toLowerCase().includes(q) ||
-        row.utr_number.toLowerCase().includes(q) ||
+        (row.name || '').toLowerCase().includes(q) ||
+        (row.email || '').toLowerCase().includes(q) ||
+        (row.mobile || '').toLowerCase().includes(q) ||
+        (row.college || '').toLowerCase().includes(q) ||
+        (row.utr_number || '').toLowerCase().includes(q) ||
         String(row.id).includes(q) ||
         (ticketInfo?.ticket.toLowerCase().includes(q) ?? false)
       );
@@ -885,9 +885,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     const indexByKey = new Map<string, number>();
 
     for (const row of filteredRows) {
-      const normalizedUtr = row.utr_number.trim();
+      const normalizedUtr = (row.utr_number || '').trim();
       const groupByName = normalizedUtr.toUpperCase() === '0XS4K-91AF';
-      const normalizedName = row.name.trim().toLowerCase();
+      const normalizedName = (row.name || '').trim().toLowerCase();
       const groupKey = groupByName
         ? `${activeTab}::vip::${normalizedName || `single-${row.id}`}`
         : normalizedUtr
@@ -902,7 +902,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         indexByKey.set(groupKey, groups.length);
         groups.push({
           key: groupKey,
-          utr: row.utr_number,
+          utr: row.utr_number || '',
           rows: [row],
           totalAmount: price,
         });
@@ -910,7 +910,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
 
     return groups;
-  }, [filteredRows, activeTab, ticketCatalog]);
+  }, [filteredRows, activeTab, getEffectivePrice]);
 
   const verifiedUtrSet = useMemo(() => {
     const set = new Set<string>();
