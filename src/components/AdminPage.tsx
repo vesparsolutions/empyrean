@@ -38,11 +38,13 @@ import {
   ensureAndSaveTicketQrToken,
   QUICK_TICKET_UTR_CODE,
   fetchCurrentUserRolePermissions,
+  fetchDayCheckInCounts,
   type SupabaseTicketRow,
   type TicketRecordRow,
   type AdminTicketTable,
   type TicketPassTable,
   type RolePermissions,
+  type DayCheckInCounts,
 } from '../lib/supabase';
 
 const TICKET_TEMPLATE_BY_TABLE: Record<TicketPassTable, string> = {
@@ -152,6 +154,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [unverifiedRows, setUnverifiedRows] = useState<TicketRecordRow[]>([]);
   const [verifiedRows, setVerifiedRows] = useState<TicketRecordRow[]>([]);
   const [rejectedRows, setRejectedRows] = useState<TicketRecordRow[]>([]);
+  const [dayCheckInCounts, setDayCheckInCounts] = useState<DayCheckInCounts>({
+    day1: 0,
+    day2: 0,
+    day3: 0,
+  });
 
   const [dataLoading, setDataLoading] = useState<boolean>(false);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -220,12 +227,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setDataLoading(true);
     setDataError(null);
 
-    const [catalogRows, unvRes, verRes, rejRes, issuedMap] = await Promise.all([
+    const [catalogRows, unvRes, verRes, rejRes, issuedMap, checkInCounts] = await Promise.all([
       fetchFestivalTickets(),
       fetchAdminTableRecords('unverified'),
       fetchAdminTableRecords('verified'),
       fetchAdminTableRecords('rejected'),
       fetchIssuedQrTokens(),
+      fetchDayCheckInCounts(),
     ]);
 
     const catalogMap: Record<number, SupabaseTicketRow> = { ...DEFAULT_TICKET_CATALOG };
@@ -238,6 +246,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     setVerifiedRows(verRes.rows);
     setRejectedRows(rejRes.rows);
     setIssuedQrTokens(issuedMap);
+    setDayCheckInCounts(checkInCounts);
 
     const firstError = unvRes.errorMessage || verRes.errorMessage || rejRes.errorMessage;
     if (firstError) {
@@ -1350,6 +1359,34 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             </div>
             <div className="mt-2 flex items-baseline justify-between">
               <span className="text-2xl font-bold text-slate-900">{rejectedRows.length}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Gate Check-In Counts per Day */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
+          <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5 sm:p-4">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Day 1 Checked In
+            </span>
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold text-emerald-700">
+              {dayCheckInCounts.day1}
+            </div>
+          </div>
+          <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5 sm:p-4">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Day 2 Checked In
+            </span>
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold text-emerald-700">
+              {dayCheckInCounts.day2}
+            </div>
+          </div>
+          <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5 sm:p-4">
+            <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+              Day 3 Checked In
+            </span>
+            <div className="mt-1.5 text-xl sm:text-2xl font-bold text-emerald-700">
+              {dayCheckInCounts.day3}
             </div>
           </div>
         </div>

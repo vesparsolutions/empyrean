@@ -759,6 +759,52 @@ export async function createQuickTicket(
   }
 }
 
+export interface DayCheckInCounts {
+  day1: number;
+  day2: number;
+  day3: number;
+}
+
+/**
+ * Counts how many passes have `check_in_day_1 = true`, `check_in_day_2 = true`,
+ * and `check_in_day_3 = true` across all valid pass tables for each day.
+ */
+export async function fetchDayCheckInCounts(): Promise<DayCheckInCounts> {
+  const days: ScannerDay[] = [1, 2, 3];
+  const counts: DayCheckInCounts = { day1: 0, day2: 0, day3: 0 };
+
+  await Promise.all(
+    days.map(async (day) => {
+      const checkCol = `check_in_day_${day}`;
+      const tablesForDay = ALL_TICKET_PASS_TABLES.filter((t) =>
+        DAY_ACCESS_BY_TABLE[t].includes(day)
+      );
+
+      const tableCounts = await Promise.all(
+        tablesForDay.map(async (table) => {
+          try {
+            const { count, error } = await supabase
+              .from(table)
+              .select('*', { count: 'exact', head: true })
+              .eq(checkCol, true);
+            if (error || typeof count !== 'number') return 0;
+            return count;
+          } catch {
+            return 0;
+          }
+        })
+      );
+
+      const total = tableCounts.reduce((sum, n) => sum + n, 0);
+      if (day === 1) counts.day1 = total;
+      else if (day === 2) counts.day2 = total;
+      else counts.day3 = total;
+    })
+  );
+
+  return counts;
+}
+
 export type ScannerDay = 1 | 2 | 3;
 
 export const DAY_ACCESS_BY_TABLE: Record<TicketPassTable, ScannerDay[]> = {

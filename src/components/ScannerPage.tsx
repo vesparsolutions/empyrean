@@ -20,9 +20,11 @@ import {
   supabase,
   verifyAndCheckInQr,
   fetchCurrentUserRolePermissions,
+  fetchDayCheckInCounts,
   type ScannerDay,
   type QrScanVerificationResult,
   type RolePermissions,
+  type DayCheckInCounts,
 } from '../lib/supabase';
 
 export interface ScannerPageProps {
@@ -104,6 +106,16 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
   const [showSlowVerifyPopup, setShowSlowVerifyPopup] = useState<boolean>(false);
   const [scanResult, setScanResult] = useState<QrScanVerificationResult | null>(null);
   const [scanHistory, setScanHistory] = useState<ScanHistoryEntry[]>([]);
+  const [dayCheckInCounts, setDayCheckInCounts] = useState<DayCheckInCounts>({
+    day1: 0,
+    day2: 0,
+    day3: 0,
+  });
+
+  const refreshCheckInCounts = useCallback(async () => {
+    const counts = await fetchDayCheckInCounts();
+    setDayCheckInCounts(counts);
+  }, []);
 
   const qrInstanceRef = useRef<Html5Qrcode | null>(null);
   const isBusyRef = useRef<boolean>(false);
@@ -153,9 +165,10 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
     };
   }, [session]);
 
-  // Load camera list once authenticated & authorized for Scanner
+  // Load camera list & day check-in counts once authenticated & authorized for Scanner
   useEffect(() => {
     if (!session || !rolePermissions?.canAccessScanner) return;
+    refreshCheckInCounts();
     let mounted = true;
     Html5Qrcode.getCameras()
       .then((devices) => {
@@ -231,6 +244,9 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
         second: '2-digit',
       });
       setScanHistory((prev) => [{ ...result, scannedAt: timeStr }, ...prev].slice(0, 15));
+      if (result.valid) {
+        refreshCheckInCounts();
+      }
     } catch (err) {
       setScanResult({
         valid: false,
@@ -836,8 +852,36 @@ export const ScannerPage: React.FC<ScannerPageProps> = ({
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Session Counters + Recent Check-In Log + Powered By */}
+          {/* RIGHT COLUMN: Day Check-In Totals + Session Counters + Powered By */}
           <aside className="lg:col-span-5 space-y-5">
+            {/* Total Checked-In Counts per Day (from Supabase pass tables) */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Day 1 Total In
+                </span>
+                <div className="mt-1 text-xl font-bold text-emerald-700">
+                  {dayCheckInCounts.day1}
+                </div>
+              </div>
+              <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Day 2 Total In
+                </span>
+                <div className="mt-1 text-xl font-bold text-emerald-700">
+                  {dayCheckInCounts.day2}
+                </div>
+              </div>
+              <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Day 3 Total In
+                </span>
+                <div className="mt-1 text-xl font-bold text-emerald-700">
+                  {dayCheckInCounts.day3}
+                </div>
+              </div>
+            </div>
+
             {/* Session Counters */}
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-4">
