@@ -943,9 +943,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     for (const row of filteredRows) {
       const normalizedUtr = (row.utr_number || '').trim();
       const groupByName = normalizedUtr.toUpperCase() === '0XS4K-91AF';
-      const normalizedName = (row.name || '').trim().toLowerCase();
+      const trimmedName = (row.name || '').trim();
       const groupKey = groupByName
-        ? `${activeTab}::vip::${normalizedName || `single-${row.id}`}`
+        ? `${activeTab}::vip::${trimmedName || `single-${row.id}`}`
         : normalizedUtr
         ? `${activeTab}::${normalizedUtr}`
         : `${activeTab}::single-${row.id}`;
