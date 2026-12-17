@@ -64,11 +64,11 @@ export const SPONSORS_LIST: SponsorLogoItem[] = [
     logoClassName: 'h-9 sm:h-11 md:h-12 max-w-[150px] sm:max-w-[180px] md:max-w-[200px]',
   },
   {
-    id: 'zencabs',
-    name: 'Zen Cabs',
-    logo: '/sponsors/zencabs.webp',
-    category: 'Official Mobility Partner',
-    logoClassName: 'h-11 sm:h-13 md:h-15 max-w-[80px] sm:max-w-[95px] md:max-w-[110px]',
+    id: 'mulkhraj',
+    name: 'Mulkh Raj Ashok Kumar Jewellers',
+    logo: '/sponsors/mulkhraj.webp',
+    category: 'Official Jewellery Partner',
+    logoClassName: 'h-9 sm:h-11 md:h-12 max-w-[165px] sm:max-w-[195px] md:max-w-[220px]',
   },
   {
     id: 'vespar-solutions',

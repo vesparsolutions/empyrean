@@ -34,6 +34,15 @@ export const PARTNERS_DATA: PartnerItem[] = [
     logoClassName: 'max-h-20 sm:max-h-24 md:max-h-28 max-w-[85%]',
   },
   {
+    id: 'mulkhraj',
+    name: 'Mulkh Raj Ashok Kumar Jewellers',
+    logo: '/sponsors/mulkhraj.webp',
+    lead: 'A legacy of timeless craftsmanship and trusted fine jewellery in Jammu since 1965.',
+    description:
+      'Located in Channi Himmat, Jammu, Mulkh Raj Ashok Kumar Jewellers (Mulkhraj Jewellers) is celebrated for exquisite bridal collections, antique gold, diamond, and silver ornaments crafted with heritage artistry and certified purity.',
+    logoClassName: 'max-h-20 sm:max-h-24 md:max-h-28 max-w-[86%]',
+  },
+  {
     id: 'bank-of-baroda',
     name: 'Bank of Baroda',
     logo: '/sponsors/bank-of-baroda.webp',
@@ -82,15 +91,6 @@ export const PARTNERS_DATA: PartnerItem[] = [
       'A universal symbol of music, joy, and celebration for over 135 years. Coca-Cola electrifies Empyrean 2026, keeping attendees refreshed across intense competitions, cultural showdowns, and high-octane star nights.',
     website: 'https://coca-cola.com',
     logoClassName: 'max-h-20 sm:max-h-26 md:max-h-28 max-w-[85%]',
-  },
-  {
-    id: 'zencabs',
-    name: 'Zen Cabs',
-    logo: '/sponsors/zencabs.webp',
-    lead: 'Dependable regional mobility ensuring safe, seamless, round-the-clock connectivity.',
-    description:
-      'Jammu’s trusted fleet service, delivering punctual transit across airports, railways, and highway hubs. Zen Cabs connects artists, jury members, and university delegations directly to the scenic IIM Jammu Jagti campus.',
-    logoClassName: 'max-h-28 sm:max-h-36 md:max-h-40 max-w-[65%]',
   },
   {
     id: 'vespar-solutions',
