@@ -33,6 +33,9 @@ import {
   type TicketStatusLookupResult,
 } from '../lib/supabase';
 
+// Set to `false` to re-enable normal checkout flow immediately.
+const DELIBERATE_CHECKOUT_ERROR = true;
+
 export interface TicketsPageProps {
   onBackToHome?: () => void;
   onOpenPrivacyPolicy?: () => void;
@@ -612,6 +615,13 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
       }
     }
     setDetailsAttempted(false);
+    if (DELIBERATE_CHECKOUT_ERROR) {
+      setValidationError(
+        'Something went wrong while proceeding to checkout. Please contact 9928593611 or founders@vesparsolutions.in to sort your query.'
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     setValidationError(null);
     setUtrError(null);
     setStep('checkout');
@@ -935,17 +945,17 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                     </p>
                     <div className="flex items-center gap-2.5">
                       <a
-                        href="mailto:empyrean@iimj.ac.in"
+                        href="mailto:founders@vesparsolutions.in"
                         className="w-8 h-8 rounded-full bg-[#0f172a] hover:bg-slate-700 text-white flex items-center justify-center transition-colors"
-                        title="Email empyrean@iimj.ac.in"
+                        title="Email founders@vesparsolutions.in"
                         aria-label="Email Empyrean Organizing Team"
                       >
                         <Mail className="w-4 h-4" />
                       </a>
                       <a
-                        href="tel:+918899012345"
+                        href="tel:+919928593611"
                         className="w-8 h-8 rounded-full bg-[#0f172a] hover:bg-slate-700 text-white flex items-center justify-center transition-colors"
-                        title="Call +91 88990 12345"
+                        title="Call +91 99285 93611"
                         aria-label="Call Empyrean Organizing Team"
                       >
                         <Phone className="w-4 h-4" />
@@ -1083,10 +1093,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       <p className="pt-2 border-t border-emerald-200/70 text-[11px] text-emerald-800">
                         Didn&apos;t Receive Ticket? Reach out at{' '}
                         <a
-                          href="mailto:empyrean@iimj.ac.in"
+                          href="mailto:founders@vesparsolutions.in"
                           className="font-semibold underline underline-offset-2 hover:text-emerald-950"
                         >
-                          empyrean@iimj.ac.in
+                          founders@vesparsolutions.in
                         </a>
                       </p>
                     </div>
@@ -1126,10 +1136,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         Your payment verification is currently in progress. You will receive your ticket on{' '}
                         <span className="font-semibold">{statusResult.email}</span> as soon as we verify. Need help?{' '}
                         <a
-                          href="mailto:empyrean@iimj.ac.in"
+                          href="mailto:founders@vesparsolutions.in"
                           className="font-semibold underline underline-offset-2 hover:text-amber-950"
                         >
-                          empyrean@iimj.ac.in
+                          founders@vesparsolutions.in
                         </a>
                       </p>
                     </div>
@@ -1150,10 +1160,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       <p className="pt-2 border-t border-red-200/70 text-xs text-red-800 leading-relaxed">
                         Report your problems at{' '}
                         <a
-                          href="mailto:empyrean@iimj.ac.in"
+                          href="mailto:founders@vesparsolutions.in"
                           className="font-semibold underline underline-offset-2 hover:text-red-950"
                         >
-                          empyrean@iimj.ac.in
+                          founders@vesparsolutions.in
                         </a>
                       </p>
                     </div>
@@ -1169,10 +1179,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         <span className="font-medium text-slate-700">{statusResult.email}</span>{' '}
                         across verified, pending, or rejected records. Need help? Reach out at{' '}
                         <a
-                          href="mailto:empyrean@iimj.ac.in"
+                          href="mailto:founders@vesparsolutions.in"
                           className="font-semibold text-slate-800 underline underline-offset-2"
                         >
-                          empyrean@iimj.ac.in
+                          founders@vesparsolutions.in
                         </a>
                       </p>
                     </div>
@@ -1992,13 +2002,20 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               )}
 
               {step === 'details' && (
-                <button
-                  type="button"
-                  onClick={handleProceedToCheckout}
-                  className="w-full mt-4 py-3 rounded-lg bg-[#0f172a] hover:bg-black text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
-                >
-                  Checkout
-                </button>
+                <>
+                  {validationError && (
+                    <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium leading-relaxed">
+                      {validationError}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleProceedToCheckout}
+                    className="w-full mt-4 py-3 rounded-lg bg-[#0f172a] hover:bg-black text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+                  >
+                    Checkout
+                  </button>
+                </>
               )}
 
               {step === 'checkout' && (

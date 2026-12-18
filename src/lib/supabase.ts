@@ -1185,7 +1185,7 @@ export async function submitAadharCorrection(params: {
       return {
         success: false,
         errorMessage:
-          'No verified ticket found matching that Email and Name. Please check your details or contact empyrean@iimj.ac.in.',
+          'No verified ticket found matching that Email and Name. Please check your details or contact founders@vesparsolutions.in.',
       };
     }
 
@@ -1195,7 +1195,7 @@ export async function submitAadharCorrection(params: {
     if (alreadyUpdated) {
       return {
         success: false,
-        errorMessage: 'Aadhar already updated. Contact empyrean@iimj.ac.in for any query.',
+        errorMessage: 'Aadhar already updated. Contact founders@vesparsolutions.in for any query.',
       };
     }
 

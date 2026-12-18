@@ -371,10 +371,10 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                     <strong className="block text-[#1a0f05]">Empyrean – Indian Institute of Management Jammu</strong>
                     Email:{' '}
                     <a
-                      href="mailto:empyrean@iimj.ac.in"
+                      href="mailto:founders@vesparsolutions.in"
                       className="text-[#991b1b] font-medium hover:underline inline-flex items-center gap-1"
                     >
-                      empyrean@iimj.ac.in <ExternalLink className="w-3 h-3" />
+                      founders@vesparsolutions.in <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                   <div>
@@ -655,10 +655,10 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                     <strong className="block text-[#1a0f05]">Empyrean – Indian Institute of Management Jammu</strong>
                     Email:{' '}
                     <a
-                      href="mailto:empyrean@iimj.ac.in"
+                      href="mailto:founders@vesparsolutions.in"
                       className="text-[#991b1b] font-medium hover:underline inline-flex items-center gap-1"
                     >
-                      empyrean@iimj.ac.in <ExternalLink className="w-3 h-3" />
+                      founders@vesparsolutions.in <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                   <div>
