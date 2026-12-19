@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ArrowLeft, Instagram } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 
 export interface ThankYouPageProps {
   onBackToHome?: () => void;
@@ -77,7 +77,20 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ onBackToHome }) => {
               rel="noopener noreferrer"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#f8c12c] hover:bg-[#fbbf24] text-[#071026] font-bold text-sm sm:text-base shadow-[0_8px_24px_rgba(248,193,44,0.28)] transition-all duration-200 hover:-translate-y-0.5"
             >
-              <Instagram className="w-5 h-5" />
+              <svg
+                className="w-5 h-5"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+              </svg>
               <span>Follow @empyrean_iimj</span>
             </a>
 
