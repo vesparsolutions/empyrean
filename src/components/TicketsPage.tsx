@@ -36,6 +36,9 @@ import {
 // Set to `false` to re-enable normal checkout flow immediately.
 const DELIBERATE_CHECKOUT_ERROR = false;
 
+// Set to `false` to re-open ticket bookings on the overview page.
+const TICKETS_SOLD_OUT = true;
+
 export interface TicketsPageProps {
   onBackToHome?: () => void;
   onOpenPrivacyPolicy?: () => void;
@@ -491,6 +494,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   };
 
   const handleQuickSelectFromOverview = (ticketId?: string) => {
+    if (TICKETS_SOLD_OUT) return;
     if (ticketId) {
       setQuantities((prev) => ({
         ...prev,
@@ -774,10 +778,15 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
           {mode === "overview" ? (
             <button
               type="button"
+              disabled={TICKETS_SOLD_OUT}
               onClick={() => handleQuickSelectFromOverview(ticket.id)}
-              className="px-5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-[#0f172a] hover:text-white hover:border-[#0f172a] text-slate-800 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              className={`px-5 py-2 rounded-lg border text-xs sm:text-sm font-medium transition-colors ${
+                TICKETS_SOLD_OUT
+                  ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed"
+                  : "border-slate-300 bg-white hover:bg-[#0f172a] hover:text-white hover:border-[#0f172a] text-slate-800 cursor-pointer"
+              }`}
             >
-              Select Ticket
+              {TICKETS_SOLD_OUT ? "Sold Out" : "Select Ticket"}
             </button>
           ) : qty === 0 ? (
             <button
@@ -937,10 +946,15 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               {/* Primary CTA Button */}
               <button
                 type="button"
+                disabled={TICKETS_SOLD_OUT}
                 onClick={() => handleQuickSelectFromOverview()}
-                className="w-full py-3 rounded-lg bg-[#0f172a] hover:bg-black text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+                className={`w-full py-3 rounded-lg font-semibold text-sm shadow-sm transition-colors ${
+                  TICKETS_SOLD_OUT
+                    ? "bg-slate-400 text-white cursor-not-allowed"
+                    : "bg-[#0f172a] hover:bg-black text-white cursor-pointer"
+                }`}
               >
-                Register Now
+                {TICKETS_SOLD_OUT ? "Sold Out" : "Register Now"}
               </button>
 
               {/* Hosted By Card */}
