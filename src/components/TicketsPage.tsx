@@ -37,7 +37,7 @@ import {
 const DELIBERATE_CHECKOUT_ERROR = false;
 
 // Set to `false` to re-open ticket bookings on the overview page.
-const TICKETS_SOLD_OUT = true;
+const TICKETS_SOLD_OUT = false;
 
 export interface TicketsPageProps {
   onBackToHome?: () => void;

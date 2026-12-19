@@ -18,6 +18,7 @@ import { ScannerPage } from './components/ScannerPage';
 import { HelpdeskPage } from './components/HelpdeskPage';
 import { TicketsCorrectionPage } from './components/TicketsCorrectionPage';
 import { QuickTicketsPage } from './components/QuickTicketsPage';
+import { ThankYouPage } from './components/ThankYouPage';
 import { updateDocumentSEO } from './utils/seo';
 
 export function App() {
@@ -42,6 +43,9 @@ export function App() {
       path === '/quick-tickets' ||
       path.startsWith('/quick-tickets/') ||
       hash === '#quick-tickets' ||
+      path === '/thank-you' ||
+      path.startsWith('/thank-you/') ||
+      hash === '#thank-you' ||
       path === '/tickets' ||
       path.startsWith('/tickets/') ||
       hash === '#tickets' ||
@@ -54,11 +58,12 @@ export function App() {
       hash === '#artists';
     return !isSubRoute;
   });
-  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'quick-tickets' | 'admin' | 'scanner' | 'helpdesk'>(() => {
+  const [currentPage, setCurrentPage] = useState<'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'quick-tickets' | 'thank-you' | 'admin' | 'scanner' | 'helpdesk'>(() => {
     if (typeof window === 'undefined') return 'home';
     const path = window.location.pathname;
     const hash = window.location.hash;
     if (path === '/artists' || hash === '#artists') return 'artists';
+    if (path === '/thank-you' || path.startsWith('/thank-you/') || hash === '#thank-you') return 'thank-you';
     if (path === '/tickets-correction' || path.startsWith('/tickets-correction/') || hash === '#tickets-correction') return 'tickets-correction';
     if (path === '/quick-tickets' || path.startsWith('/quick-tickets/') || hash === '#quick-tickets') return 'quick-tickets';
     if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') return 'helpdesk';
@@ -120,6 +125,8 @@ export function App() {
         setCurrentPage('tickets-correction');
       } else if (path === '/quick-tickets' || path.startsWith('/quick-tickets/') || hash === '#quick-tickets') {
         setCurrentPage('quick-tickets');
+      } else if (path === '/thank-you' || path.startsWith('/thank-you/') || hash === '#thank-you') {
+        setCurrentPage('thank-you');
       } else if (path === '/helpdesk' || path.startsWith('/helpdesk/') || hash === '#helpdesk') {
         setCurrentPage('helpdesk');
       } else if (path === '/scanner' || path.startsWith('/scanner/') || hash === '#scanner') {
@@ -189,15 +196,21 @@ export function App() {
 
   const handleOpenRegistration = (tier?: string) => {
     if (tier) setSelectedTier(tier);
-    handleNavigate('tickets');
+    handleNavigate('thank-you');
   };
 
   const handleScrollToRibbon = () => {
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const handleNavigate = (page: 'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'quick-tickets' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
-    if (page === 'artists') {
+  const handleNavigate = (page: 'home' | 'partners' | 'artists' | 'tickets' | 'tickets-correction' | 'quick-tickets' | 'thank-you' | 'admin' | 'scanner' | 'helpdesk', section?: string) => {
+    if (page === 'thank-you') {
+      if (window.location.pathname !== '/thank-you') {
+        window.history.pushState(null, '', '/thank-you');
+      }
+      setCurrentPage('thank-you');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else if (page === 'artists') {
       if (window.location.pathname !== '/artists') {
         window.history.pushState(null, '', '/artists');
       }
@@ -284,6 +297,7 @@ export function App() {
     currentPage === 'tickets' ||
     currentPage === 'tickets-correction' ||
     currentPage === 'quick-tickets' ||
+    currentPage === 'thank-you' ||
     currentPage === 'admin' ||
     currentPage === 'scanner' ||
     currentPage === 'helpdesk';
@@ -312,8 +326,10 @@ export function App() {
           />
         )}
 
-        {/* DEDICATED QUICK TICKETS VIEW (/quick-tickets) */}
-        {currentPage === 'quick-tickets' ? (
+        {/* DEDICATED THANK YOU / SOLD OUT VIEW (/thank-you) */}
+        {currentPage === 'thank-you' ? (
+          <ThankYouPage onBackToHome={() => handleNavigate('home', 'top')} />
+        ) : currentPage === 'quick-tickets' ? (
           <QuickTicketsPage
             onOpenTickets={() => handleNavigate('tickets')}
             onBackToHome={() => handleNavigate('home', 'top')}
