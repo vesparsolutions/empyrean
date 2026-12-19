@@ -34,7 +34,7 @@ import {
 } from "../lib/supabase";
 
 // Set to `false` to re-enable normal checkout flow immediately.
-const DELIBERATE_CHECKOUT_ERROR = false;
+const DELIBERATE_CHECKOUT_ERROR = true;
 
 export interface TicketsPageProps {
   onBackToHome?: () => void;
