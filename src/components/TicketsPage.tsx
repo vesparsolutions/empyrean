@@ -34,7 +34,7 @@ import {
 } from "../lib/supabase";
 
 // Set to `false` to re-enable normal checkout flow immediately.
-const DELIBERATE_CHECKOUT_ERROR = true;
+const DELIBERATE_CHECKOUT_ERROR = false;
 
 export interface TicketsPageProps {
   onBackToHome?: () => void;
@@ -628,7 +628,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
     setDetailsAttempted(false);
     if (DELIBERATE_CHECKOUT_ERROR) {
       setValidationError(
-        "Something went wrong while proceeding to checkout. Please contact 9928593611 or founders@vesparsolutions.in to sort your query.",
+        "Something went wrong while proceeding to checkout. Please contact 9928593611 or empyrean@iimj.ac.in to sort your query.",
       );
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
@@ -972,9 +972,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                     </p>
                     <div className="flex items-center gap-2.5">
                       <a
-                        href="mailto:founders@vesparsolutions.in"
+                        href="mailto:empyrean@iimj.ac.in"
                         className="w-8 h-8 rounded-full bg-[#0f172a] hover:bg-slate-700 text-white flex items-center justify-center transition-colors"
-                        title="Email founders@vesparsolutions.in"
+                        title="Email empyrean@iimj.ac.in"
                         aria-label="Email Empyrean Organizing Team"
                       >
                         <Mail className="w-4 h-4" />

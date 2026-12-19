@@ -247,7 +247,7 @@ const HELPDESK_FAQS: FaqEntry[] = [
   },
   {
     q: "I haven't received my ticket PDF yet. What should I do?",
-    a: 'Open the Tickets page and tap "Check Ticket Status" using the email address you registered with. If it shows Verified and you still cannot find the email (check Spam/Promotions too), email founders@vesparsolutions.in.',
+    a: 'Open the Tickets page and tap "Check Ticket Status" using the email address you registered with. If it shows Verified and you still cannot find the email (check Spam/Promotions too), email empyrean@iimj.ac.in.',
   },
   {
     q: 'What if I have a Day-specific pass vs an All-Access pass?',
@@ -412,7 +412,7 @@ export const HelpdeskPage: React.FC<HelpdeskPageProps> = ({
     },
   ];
 
-  const mailLostFoundHref = `mailto:founders@vesparsolutions.in?subject=${encodeURIComponent(
+  const mailLostFoundHref = `mailto:empyrean@iimj.ac.in?subject=${encodeURIComponent(
     `[Lost & Found] Item near ${currentPlace}`
   )}&body=${encodeURIComponent(
     `Location scanned: ${currentPlace}\nItem description:\nApproximate time:\nYour name & mobile number:\n`
@@ -867,12 +867,12 @@ export const HelpdeskPage: React.FC<HelpdeskPageProps> = ({
                 </a>
 
                 <a
-                  href="mailto:founders@vesparsolutions.in"
+                  href="mailto:empyrean@iimj.ac.in"
                   className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3.5 transition-colors"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-slate-900">Organizing Committee</p>
-                    <p className="text-[11px] text-slate-600 truncate">founders@vesparsolutions.in</p>
+                    <p className="text-[11px] text-slate-600 truncate">empyrean@iimj.ac.in</p>
                   </div>
                   <span className="p-2 rounded-lg bg-[#0f172a] text-white shrink-0">
                     <Mail className="w-4 h-4" />

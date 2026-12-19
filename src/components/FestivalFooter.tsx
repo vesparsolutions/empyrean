@@ -122,12 +122,12 @@ export const FestivalFooter: React.FC<FestivalFooterProps> = ({
                     <path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.46 8.76a1.46 1.46 0 1 0 0-2.92 1.46 1.46 0 0 0 0 2.92m1.38 9.74v-8.37H5.08v8.37h2.76z" />
                   </svg>
                 </a>
-                {/* Gmail compose preset to founders@vesparsolutions.in */}
+                {/* Gmail compose preset to empyrean@iimj.ac.in */}
                 <a
-                  href="https://mail.google.com/mail/?view=cm&fs=1&to=founders@vesparsolutions.in"
+                  href="https://mail.google.com/mail/?view=cm&fs=1&to=empyrean@iimj.ac.in"
                   target="_blank"
                   rel="noreferrer"
-                  aria-label="Send email to founders@vesparsolutions.in via Gmail"
+                  aria-label="Send email to empyrean@iimj.ac.in via Gmail"
                   className="hover:text-[#f8c12c] hover:scale-115 transition-all duration-200"
                 >
                   <Mail className="w-5 h-5" />
@@ -323,12 +323,12 @@ export const FestivalFooter: React.FC<FestivalFooterProps> = ({
               <div className="flex items-center gap-3">
                 <Mail className="w-4 h-4 text-[#f8c12c] shrink-0" />
                 <a
-                  href="https://mail.google.com/mail/?view=cm&fs=1&to=founders@vesparsolutions.in"
+                  href="https://mail.google.com/mail/?view=cm&fs=1&to=empyrean@iimj.ac.in"
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-[#f8c12c] transition-colors break-all"
                 >
-                  founders@vesparsolutions.in
+                  empyrean@iimj.ac.in
                 </a>
               </div>
 
