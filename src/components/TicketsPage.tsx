@@ -402,7 +402,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   }, [step, bookingSuccessOpen]);
 
   const visibleTickets = useMemo(
-    () => tickets.filter((t) => !t.isEarlyBird),
+    () =>
+      tickets.filter(
+        (t) => /\bday\s*3\b/i.test(t.name) || Number(t.id) === 4,
+      ),
     [tickets],
   );
 
