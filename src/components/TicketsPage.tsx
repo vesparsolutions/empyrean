@@ -37,7 +37,7 @@ import {
 const DELIBERATE_CHECKOUT_ERROR = false;
 
 // Set to `false` to re-open ticket bookings on the overview page.
-const TICKETS_SOLD_OUT = false;
+const TICKETS_SOLD_OUT = true;
 
 export interface TicketsPageProps {
   onBackToHome?: () => void;
@@ -505,6 +505,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   };
 
   const handleProceedFromTickets = () => {
+    if (TICKETS_SOLD_OUT) return;
     if (totalCount === 0) return;
     setTimeLeft(600);
     setValidationError(null);
@@ -554,6 +555,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   };
 
   const handleProceedToCheckout = () => {
+    if (TICKETS_SOLD_OUT) return;
     setDetailsAttempted(true);
     for (const slot of attendeeSlots) {
       const data = attendeeForms[slot.key];
@@ -646,6 +648,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   };
 
   const handleSubmitUtrPayment = async () => {
+    if (TICKETS_SOLD_OUT) return;
     if (isSubmitting) return;
     const cleaned = utrNumber.trim();
     if (!cleaned || cleaned.length < 6) {
