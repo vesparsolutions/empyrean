@@ -249,7 +249,7 @@ export const FestivalNavbar: React.FC<FestivalNavbarProps> = ({
             </button>
 
             <a
-              href="/tickets"
+              href="/thank-you"
               onClick={(e) => {
                 if (onRegisterClick) {
                   e.preventDefault();
@@ -311,7 +311,7 @@ export const FestivalNavbar: React.FC<FestivalNavbarProps> = ({
                 Partners
               </button>
               <a
-                href="/tickets"
+                href="/thank-you"
                 onClick={(e) => {
                   setMobileMenuOpen(false);
                   if (onRegisterClick) {
@@ -407,7 +407,7 @@ export const FestivalNavbar: React.FC<FestivalNavbarProps> = ({
         }}
       >
         <a
-          href="/tickets"
+          href="/thank-you"
           className="group relative block transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer focus:outline-none"
           title="Register & Book Tickets for Empyrean"
           onClick={(e) => {

@@ -209,7 +209,7 @@ export const FestivalFooter: React.FC<FestivalFooterProps> = ({
               </li>
               <li className="pt-1">
                 <a
-                  href="/tickets"
+                  href="/thank-you"
                   onClick={(e) => {
                     if (onRegisterClick) {
                       e.preventDefault();

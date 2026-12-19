@@ -488,7 +488,7 @@ export function App() {
               className="block max-h-[82vh] max-w-[90vw] w-auto h-auto object-contain rounded-2xl shadow-2xl border border-[#f8c12c]/35 select-none"
             />
             <a
-              href="/tickets"
+              href="/thank-you"
               onClick={(e) => {
                 e.preventDefault();
                 setWelcomePopupOpen(false);
