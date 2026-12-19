@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from "react";
 import {
   ArrowLeft,
   Calendar,
@@ -23,7 +23,7 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
-} from 'lucide-react';
+} from "lucide-react";
 import {
   fetchFestivalTickets,
   insertUnverifiedBookings,
@@ -31,7 +31,7 @@ import {
   type SupabaseTicketRow,
   type UnverifiedBookingInput,
   type TicketStatusLookupResult,
-} from '../lib/supabase';
+} from "../lib/supabase";
 
 // Set to `false` to re-enable normal checkout flow immediately.
 const DELIBERATE_CHECKOUT_ERROR = false;
@@ -42,8 +42,8 @@ export interface TicketsPageProps {
   onOpenTerms?: () => void;
 }
 
-type FlowStep = 'overview' | 'tickets' | 'details' | 'checkout';
-type TicketKind = 'standard' | 'couple' | 'group-bundle';
+type FlowStep = "overview" | "tickets" | "details" | "checkout";
+type TicketKind = "standard" | "couple" | "group-bundle";
 
 interface TicketTier {
   id: string;
@@ -85,62 +85,64 @@ interface AttendeeDetails {
 
 const FALLBACK_FEST_TICKETS: TicketTier[] = [
   {
-    id: '1',
-    kind: 'standard',
-    name: 'All Days (All-Access Pass)',
-    tag: 'Recommended • Full 3-Day Access',
+    id: "1",
+    kind: "standard",
+    name: "All Days (All-Access Pass)",
+    tag: "Recommended • Full 3-Day Access",
     description:
-      'Complete access across all 3 days of Empyrean 2026 — pronites, cultural showcases, sports & management events.',
+      "Complete access across all 3 days of Empyrean 2026 — pronites, cultural showcases, sports & management events.",
     price: 999,
     passesPerUnit: 1,
     maxPerOrder: 5,
   },
   {
-    id: '2',
-    kind: 'standard',
-    name: 'Day 1',
-    tag: '1 Day Pass • Day 1 Access',
-    description: 'Full access to all Day 1 events, showcases & campus arena.',
+    id: "2",
+    kind: "standard",
+    name: "Day 1",
+    tag: "1 Day Pass • Day 1 Access",
+    description: "Full access to all Day 1 events, showcases & campus arena.",
     price: 499,
     passesPerUnit: 1,
     maxPerOrder: 5,
   },
   {
-    id: '3',
-    kind: 'standard',
-    name: 'Day 2',
-    tag: '1 Day Pass • Day 2 Access',
-    description: 'Full access to all Day 2 events, competitions & campus arena.',
+    id: "3",
+    kind: "standard",
+    name: "Day 2",
+    tag: "1 Day Pass • Day 2 Access",
+    description:
+      "Full access to all Day 2 events, competitions & campus arena.",
     price: 299,
     passesPerUnit: 1,
     maxPerOrder: 5,
   },
   {
-    id: '4',
-    kind: 'standard',
-    name: 'Day 3',
-    tag: '1 Day Pass • Day 3 Access',
-    description: 'Full access to Day 3 finale events, headline pronite & campus arena.',
+    id: "4",
+    kind: "standard",
+    name: "Day 3",
+    tag: "1 Day Pass • Day 3 Access",
+    description:
+      "Full access to Day 3 finale events, headline pronite & campus arena.",
     price: 699,
     passesPerUnit: 1,
     maxPerOrder: 5,
   },
   {
-    id: '5',
-    kind: 'couple',
-    name: 'Couple Entry',
-    tag: '2 Entries • 1 Male + 1 Female',
-    description: 'Entry pass for 1 male and 1 female across Empyrean 2026.',
+    id: "5",
+    kind: "couple",
+    name: "Couple Entry",
+    tag: "2 Entries • 1 Male + 1 Female",
+    description: "Entry pass for 1 male and 1 female across Empyrean 2026.",
     price: 1799,
     passesPerUnit: 2,
     maxPerOrder: 3,
   },
   {
-    id: '6',
-    kind: 'group-bundle',
-    name: 'Buy 4 get 1 FREE',
-    tag: 'Group Bundle • 5 Tickets at ₹4,000',
-    description: 'Squad value pack: get 5 delegate tickets for ₹4,000.',
+    id: "6",
+    kind: "group-bundle",
+    name: "Buy 4 get 1 FREE",
+    tag: "Group Bundle • 5 Tickets at ₹4,000",
+    description: "Squad value pack: get 5 delegate tickets for ₹4,000.",
     price: 4000,
     passesPerUnit: 5,
     maxPerOrder: 3,
@@ -152,88 +154,90 @@ function mapSupabaseTicketRow(row: SupabaseTicketRow): TicketTier {
   const lower = title.toLowerCase();
   const price = Number(row.price);
 
-  if (lower.includes('early')) {
+  if (lower.includes("early")) {
     return {
       id: String(row.id),
-      kind: 'standard',
+      kind: "standard",
       name: title,
-      tag: 'Early Bird Offer • Full 3-Day Access',
+      tag: "Early Bird Offer • Full 3-Day Access",
       description:
-        'Limited-time early bird pass with full access across all 3 days of Empyrean 2026.',
+        "Limited-time early bird pass with full access across all 3 days of Empyrean 2026.",
       price,
       passesPerUnit: 1,
       maxPerOrder: 5,
       isEarlyBird: true,
     };
   }
-  if (lower.includes('couple')) {
+  if (lower.includes("couple")) {
     return {
       id: String(row.id),
-      kind: 'couple',
+      kind: "couple",
       name: title,
-      tag: '2 Entries • 1 Male + 1 Female',
-      description: 'Entry pass for 1 male and 1 female across Empyrean 2026.',
+      tag: "2 Entries • 1 Male + 1 Female",
+      description: "Entry pass for 1 male and 1 female across Empyrean 2026.",
       price,
       passesPerUnit: 2,
       maxPerOrder: 3,
     };
   }
-  if (lower.includes('buy 4') || lower.includes('4 get 1')) {
+  if (lower.includes("buy 4") || lower.includes("4 get 1")) {
     return {
       id: String(row.id),
-      kind: 'group-bundle',
+      kind: "group-bundle",
       name: title,
-      tag: 'Group Bundle • 5 Tickets',
+      tag: "Group Bundle • 5 Tickets",
       description: `Squad value pack: get 5 delegate tickets for ${formatINR(price)}.`,
       price,
       passesPerUnit: 5,
       maxPerOrder: 3,
     };
   }
-  if (lower.includes('all')) {
+  if (lower.includes("all")) {
     return {
       id: String(row.id),
-      kind: 'standard',
+      kind: "standard",
       name: title,
-      tag: 'Recommended • Full 3-Day Access',
+      tag: "Recommended • Full 3-Day Access",
       description:
-        'Complete access across all 3 days of Empyrean 2026 — pronites, cultural showcases, sports & management events.',
+        "Complete access across all 3 days of Empyrean 2026 — pronites, cultural showcases, sports & management events.",
       price,
       passesPerUnit: 1,
       maxPerOrder: 5,
     };
   }
-  if (lower.includes('day 1')) {
+  if (lower.includes("day 1")) {
     return {
       id: String(row.id),
-      kind: 'standard',
+      kind: "standard",
       name: title,
-      tag: '1 Day Pass • Day 1 Access',
-      description: 'Full access to all Day 1 events, showcases & campus arena.',
+      tag: "1 Day Pass • Day 1 Access",
+      description: "Full access to all Day 1 events, showcases & campus arena.",
       price,
       passesPerUnit: 1,
       maxPerOrder: 5,
     };
   }
-  if (lower.includes('day 2')) {
+  if (lower.includes("day 2")) {
     return {
       id: String(row.id),
-      kind: 'standard',
+      kind: "standard",
       name: title,
-      tag: '1 Day Pass • Day 2 Access',
-      description: 'Full access to all Day 2 events, competitions & campus arena.',
+      tag: "1 Day Pass • Day 2 Access",
+      description:
+        "Full access to all Day 2 events, competitions & campus arena.",
       price,
       passesPerUnit: 1,
       maxPerOrder: 5,
     };
   }
-  if (lower.includes('day 3')) {
+  if (lower.includes("day 3")) {
     return {
       id: String(row.id),
-      kind: 'standard',
+      kind: "standard",
       name: title,
-      tag: '1 Day Pass • Day 3 Access',
-      description: 'Full access to Day 3 finale events, headline pronite & campus arena.',
+      tag: "1 Day Pass • Day 3 Access",
+      description:
+        "Full access to Day 3 finale events, headline pronite & campus arena.",
       price,
       passesPerUnit: 1,
       maxPerOrder: 5,
@@ -242,10 +246,10 @@ function mapSupabaseTicketRow(row: SupabaseTicketRow): TicketTier {
 
   return {
     id: String(row.id),
-    kind: 'standard',
+    kind: "standard",
     name: title,
-    tag: 'Empyrean 2026 Pass',
-    description: 'Official delegate pass for Empyrean 2026 at IIM Jammu.',
+    tag: "Empyrean 2026 Pass",
+    description: "Official delegate pass for Empyrean 2026 at IIM Jammu.",
     price,
     passesPerUnit: 1,
     maxPerOrder: 5,
@@ -253,7 +257,7 @@ function mapSupabaseTicketRow(row: SupabaseTicketRow): TicketTier {
 }
 
 const formatINR = (amount: number) => {
-  return `₹ ${amount.toLocaleString('en-IN', {
+  return `₹ ${amount.toLocaleString("en-IN", {
     minimumFractionDigits: amount % 1 === 0 ? 0 : 2,
     maximumFractionDigits: 2,
   })}`;
@@ -262,15 +266,15 @@ const formatINR = (amount: number) => {
 const formatTimer = (seconds: number) => {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 };
 
 /** Ensures email contains `@` and a valid domain; returns "Add a valid email" otherwise */
 const validateEmailWithAt = (value: string): string | null => {
   const trimmed = value.trim();
-  if (!trimmed) return 'Add a valid email';
-  if (!trimmed.includes('@') || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-    return 'Add a valid email';
+  if (!trimmed) return "Add a valid email";
+  if (!trimmed.includes("@") || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+    return "Add a valid email";
   }
   return null;
 };
@@ -278,11 +282,11 @@ const validateEmailWithAt = (value: string): string | null => {
 /** Returns a concise validation message if the Aadhar input does not contain exactly 12 digits */
 const validateTwelveDigitAadhar = (value: string): string | null => {
   const trimmed = value.trim();
-  if (!trimmed) return 'Aadhar number must be exactly 12 digits.';
+  if (!trimmed) return "Aadhar number must be exactly 12 digits.";
   if (/[^\d\s-]/.test(trimmed)) {
-    return 'Aadhar number can only contain 12 digits.';
+    return "Aadhar number can only contain 12 digits.";
   }
-  const digitsCount = trimmed.replace(/\D/g, '').length;
+  const digitsCount = trimmed.replace(/\D/g, "").length;
   if (digitsCount !== 12) {
     return `Aadhar number must be 12 digits (${digitsCount} entered).`;
   }
@@ -313,11 +317,11 @@ const PoweredByVespar: React.FC = () => (
 /** Returns a concise validation message if the mobile input does not contain exactly 10 digits */
 const validateTenDigitMobile = (value: string): string | null => {
   const trimmed = value.trim();
-  if (!trimmed) return 'Mobile number must be exactly 10 digits.';
+  if (!trimmed) return "Mobile number must be exactly 10 digits.";
   if (/[^\d\s-]/.test(trimmed)) {
-    return 'Mobile number can only contain digits (10 digits required).';
+    return "Mobile number can only contain digits (10 digits required).";
   }
-  const digitsCount = trimmed.replace(/\D/g, '').length;
+  const digitsCount = trimmed.replace(/\D/g, "").length;
   if (digitsCount !== 10) {
     return `Mobile number must be 10 digits (${digitsCount} entered).`;
   }
@@ -331,28 +335,33 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 }) => {
   const [tickets, setTickets] = useState<TicketTier[]>(FALLBACK_FEST_TICKETS);
   const [ticketsLoading, setTicketsLoading] = useState<boolean>(true);
-  const [step, setStep] = useState<FlowStep>('overview');
+  const [step, setStep] = useState<FlowStep>("overview");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [timeLeft, setTimeLeft] = useState<number>(600);
-  const [attendeeForms, setAttendeeForms] = useState<Record<string, AttendeeDetails>>({});
-  const [expandedAccordions, setExpandedAccordions] = useState<Record<string, boolean>>({});
+  const [attendeeForms, setAttendeeForms] = useState<
+    Record<string, AttendeeDetails>
+  >({});
+  const [expandedAccordions, setExpandedAccordions] = useState<
+    Record<string, boolean>
+  >({});
   const [customBuyerEnabled, setCustomBuyerEnabled] = useState<boolean>(false);
   const [buyerDetails, setBuyerDetails] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
+    fullName: "",
+    email: "",
+    phone: "",
   });
-  const [utrNumber, setUtrNumber] = useState<string>('');
+  const [utrNumber, setUtrNumber] = useState<string>("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [detailsAttempted, setDetailsAttempted] = useState<boolean>(false);
   const [utrError, setUtrError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [bookingSuccessOpen, setBookingSuccessOpen] = useState<boolean>(false);
-  const [bookingRefId, setBookingRefId] = useState<string>('');
+  const [bookingRefId, setBookingRefId] = useState<string>("");
   const [statusModalOpen, setStatusModalOpen] = useState<boolean>(false);
-  const [statusEmail, setStatusEmail] = useState<string>('');
+  const [statusEmail, setStatusEmail] = useState<string>("");
   const [statusLoading, setStatusLoading] = useState<boolean>(false);
-  const [statusResult, setStatusResult] = useState<TicketStatusLookupResult | null>(null);
+  const [statusResult, setStatusResult] =
+    useState<TicketStatusLookupResult | null>(null);
   const [mobileSummaryOpen, setMobileSummaryOpen] = useState<boolean>(false);
 
   // Fetch ticket types and pricing live from Supabase `tickets` table
@@ -378,13 +387,13 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
   // Scroll to top cleanly when switching between flow views & close mobile summary sheet
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: "smooth" });
     setMobileSummaryOpen(false);
   }, [step]);
 
   // Countdown timer active during Attendee Details & Checkout steps
   useEffect(() => {
-    if (step !== 'details' && step !== 'checkout') return;
+    if (step !== "details" && step !== "checkout") return;
     if (bookingSuccessOpen) return;
     const timer = window.setInterval(() => {
       setTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
@@ -394,7 +403,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
   const visibleTickets = useMemo(
     () => tickets.filter((t) => !t.isEarlyBird),
-    [tickets]
+    [tickets],
   );
 
   // Selected tickets summary
@@ -411,17 +420,17 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
   const totalCount = useMemo(
     () => selectedItems.reduce((acc, item) => acc + item.qty, 0),
-    [selectedItems]
+    [selectedItems],
   );
 
   const totalPassesCount = useMemo(
     () => selectedItems.reduce((acc, item) => acc + item.totalPasses, 0),
-    [selectedItems]
+    [selectedItems],
   );
 
   const subTotal = useMemo(
     () => selectedItems.reduce((acc, item) => acc + item.lineTotal, 0),
-    [selectedItems]
+    [selectedItems],
   );
 
   // Expanded per-ticket registration blocks
@@ -445,7 +454,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
   // Ensure first attendee card starts expanded when entering Attendee Details
   useEffect(() => {
-    if (step === 'details' && attendeeSlots.length > 0) {
+    if (step === "details" && attendeeSlots.length > 0) {
       setExpandedAccordions((prev) => {
         const next = { ...prev };
         attendeeSlots.forEach((slot, idx) => {
@@ -467,7 +476,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
     if (firstKey && attendeeForms[firstKey]?.email?.trim()) {
       return attendeeForms[firstKey].email.trim();
     }
-    return 'your email address';
+    return "your email address";
   }, [customBuyerEnabled, buyerDetails.email, attendeeSlots, attendeeForms]);
 
   const updateQuantity = (ticketId: string, delta: number, max = 5) => {
@@ -485,36 +494,36 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         [ticketId]: Math.max(1, prev[ticketId] || 0),
       }));
     }
-    setStep('tickets');
+    setStep("tickets");
   };
 
   const handleProceedFromTickets = () => {
     if (totalCount === 0) return;
     setTimeLeft(600);
     setValidationError(null);
-    setStep('details');
+    setStep("details");
   };
 
   const handleAttendeeFieldChange = (
     slotKey: string,
     field: keyof AttendeeDetails,
-    value: string
+    value: string,
   ) => {
     setValidationError(null);
     setAttendeeForms((prev) => ({
       ...prev,
       [slotKey]: {
-        fullName: prev[slotKey]?.fullName || '',
-        email: prev[slotKey]?.email || '',
-        phone: prev[slotKey]?.phone || '',
-        college: prev[slotKey]?.college || '',
-        aadhar: prev[slotKey]?.aadhar || '',
-        partnerName: prev[slotKey]?.partnerName || '',
-        partnerEmail: prev[slotKey]?.partnerEmail || '',
-        guest2Name: prev[slotKey]?.guest2Name || '',
-        guest3Name: prev[slotKey]?.guest3Name || '',
-        guest4Name: prev[slotKey]?.guest4Name || '',
-        guest5Name: prev[slotKey]?.guest5Name || '',
+        fullName: prev[slotKey]?.fullName || "",
+        email: prev[slotKey]?.email || "",
+        phone: prev[slotKey]?.phone || "",
+        college: prev[slotKey]?.college || "",
+        aadhar: prev[slotKey]?.aadhar || "",
+        partnerName: prev[slotKey]?.partnerName || "",
+        partnerEmail: prev[slotKey]?.partnerEmail || "",
+        guest2Name: prev[slotKey]?.guest2Name || "",
+        guest3Name: prev[slotKey]?.guest3Name || "",
+        guest4Name: prev[slotKey]?.guest4Name || "",
+        guest5Name: prev[slotKey]?.guest5Name || "",
         [field]: value,
       },
     }));
@@ -550,7 +559,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
       ) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
-          `Please complete all required fields (*) for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`
+          `Please complete all required fields (*) for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`,
         );
         return;
       }
@@ -558,7 +567,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
       if (emailError) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
-          `${emailError} for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`
+          `${emailError} for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`,
         );
         return;
       }
@@ -566,7 +575,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
       if (phoneError) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
-          `${phoneError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
+          `${phoneError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`,
         );
         return;
       }
@@ -574,31 +583,33 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
       if (aadharError) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
-          `${aadharError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
+          `${aadharError} (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`,
         );
         return;
       }
-      if (slot.kind === 'couple' && data?.partnerEmail?.trim()) {
+      if (slot.kind === "couple" && data?.partnerEmail?.trim()) {
         const partnerEmailErr = validateEmailWithAt(data.partnerEmail);
         if (partnerEmailErr) {
           setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
           setValidationError(
-            `${partnerEmailErr} for Guest 2 (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`
+            `${partnerEmailErr} for Guest 2 (${slot.ticketName} ${slot.instanceIndex} of ${slot.totalOfType}).`,
           );
           return;
         }
       }
-      if (slot.kind === 'couple' && !data?.partnerName?.trim()) {
+      if (slot.kind === "couple" && !data?.partnerName?.trim()) {
         setExpandedAccordions((prev) => ({ ...prev, [slot.key]: true }));
         setValidationError(
-          `Please enter the second guest name (Female entry) for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`
+          `Please enter the second guest name (Female entry) for ${slot.ticketName} (${slot.instanceIndex} of ${slot.totalOfType}).`,
         );
         return;
       }
     }
     if (customBuyerEnabled) {
       if (!buyerDetails.fullName.trim() || !buyerDetails.email.trim()) {
-        setValidationError('Please enter Buyer Name and Email Address for invoice delivery.');
+        setValidationError(
+          "Please enter Buyer Name and Email Address for invoice delivery.",
+        );
         return;
       }
       const buyerEmailError = validateEmailWithAt(buyerDetails.email);
@@ -617,21 +628,23 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
     setDetailsAttempted(false);
     if (DELIBERATE_CHECKOUT_ERROR) {
       setValidationError(
-        'Something went wrong while proceeding to checkout. Please contact 9928593611 or founders@vesparsolutions.in to sort your query.'
+        "Something went wrong while proceeding to checkout. Please contact 9928593611 or founders@vesparsolutions.in to sort your query.",
       );
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     setValidationError(null);
     setUtrError(null);
-    setStep('checkout');
+    setStep("checkout");
   };
 
   const handleSubmitUtrPayment = async () => {
     if (isSubmitting) return;
     const cleaned = utrNumber.trim();
     if (!cleaned || cleaned.length < 6) {
-      setUtrError('Please enter a valid UTR / UPI Transaction Reference Number (at least 6 characters).');
+      setUtrError(
+        "Please enter a valid UTR / UPI Transaction Reference Number (at least 6 characters).",
+      );
       return;
     }
 
@@ -640,11 +653,11 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
     const rowsToInsert: UnverifiedBookingInput[] = attendeeSlots.map((slot) => {
       const data = attendeeForms[slot.key];
-      let formattedName = (data?.fullName || '').trim();
+      let formattedName = (data?.fullName || "").trim();
 
-      if (slot.kind === 'couple' && data?.partnerName?.trim()) {
+      if (slot.kind === "couple" && data?.partnerName?.trim()) {
         formattedName = `${formattedName} & ${data.partnerName.trim()}`;
-      } else if (slot.kind === 'group-bundle') {
+      } else if (slot.kind === "group-bundle") {
         const companions = [
           data?.guest2Name,
           data?.guest3Name,
@@ -654,16 +667,16 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
           .map((n) => n?.trim())
           .filter(Boolean);
         if (companions.length > 0) {
-          formattedName = `${formattedName} (+ ${companions.join(', ')})`;
+          formattedName = `${formattedName} (+ ${companions.join(", ")})`;
         }
       }
 
       return {
         name: formattedName,
-        email: (data?.email || '').trim(),
-        mobile: (data?.phone || '').replace(/\D/g, ''),
-        college: (data?.college || '').trim(),
-        aadhar: (data?.aadhar || '').replace(/\D/g, ''),
+        email: (data?.email || "").trim(),
+        mobile: (data?.phone || "").replace(/\D/g, ""),
+        college: (data?.college || "").trim(),
+        aadhar: (data?.aadhar || "").replace(/\D/g, ""),
         ticket_id: Number(slot.ticketId),
         utr_number: cleaned,
       };
@@ -674,7 +687,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
     if (!result.success) {
       setUtrError(
-        `Could not save your booking (${result.errorMessage || 'Please try again'}).`
+        `Could not save your booking (${result.errorMessage || "Please try again"}).`,
       );
       return;
     }
@@ -687,25 +700,28 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   const handleResetFlowAfterSuccess = () => {
     setBookingSuccessOpen(false);
     setQuantities({});
-    setUtrNumber('');
+    setUtrNumber("");
     setAttendeeForms({});
-    setBuyerDetails({ fullName: '', email: '', phone: '' });
+    setBuyerDetails({ fullName: "", email: "", phone: "" });
     setCustomBuyerEnabled(false);
-    setStep('overview');
+    setStep("overview");
   };
 
   const handleStepBack = () => {
     setValidationError(null);
     setUtrError(null);
-    if (step === 'tickets') setStep('overview');
-    else if (step === 'details') setStep('tickets');
-    else if (step === 'checkout') setStep('details');
+    if (step === "tickets") setStep("overview");
+    else if (step === "details") setStep("tickets");
+    else if (step === "checkout") setStep("details");
   };
 
   // Horizontal Ticket Row Card Renderer (clean KonfHub-style rectangular card)
-  const renderPassCard = (ticket: TicketTier, mode: 'overview' | 'selector') => {
+  const renderPassCard = (
+    ticket: TicketTier,
+    mode: "overview" | "selector",
+  ) => {
     const qty = quantities[ticket.id] || 0;
-    const isSelected = mode === 'selector' && qty > 0;
+    const isSelected = mode === "selector" && qty > 0;
     const isEarly = Boolean(ticket.isEarlyBird);
 
     return (
@@ -714,11 +730,11 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         className={`border rounded-xl p-5 sm:p-6 transition-colors ${
           isEarly
             ? isSelected
-              ? 'bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 border-amber-500 ring-1 ring-amber-400/40 shadow-[0_3px_12px_rgba(245,158,11,0.12)]'
-              : 'bg-gradient-to-br from-amber-50/65 via-white to-amber-50/25 border-amber-300/90 hover:border-amber-400 shadow-[0_2px_8px_rgba(245,158,11,0.08)]'
+              ? "bg-gradient-to-br from-amber-50/90 via-white to-amber-50/40 border-amber-500 ring-1 ring-amber-400/40 shadow-[0_3px_12px_rgba(245,158,11,0.12)]"
+              : "bg-gradient-to-br from-amber-50/65 via-white to-amber-50/25 border-amber-300/90 hover:border-amber-400 shadow-[0_2px_8px_rgba(245,158,11,0.08)]"
             : isSelected
-            ? 'bg-white border-slate-900/40 ring-1 ring-slate-900/10 shadow-[0_1px_3px_rgba(0,0,0,0.03)]'
-            : 'bg-white border-slate-200/90 hover:border-slate-300 shadow-[0_1px_3px_rgba(0,0,0,0.03)]'
+              ? "bg-white border-slate-900/40 ring-1 ring-slate-900/10 shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
+              : "bg-white border-slate-200/90 hover:border-slate-300 shadow-[0_1px_3px_rgba(0,0,0,0.03)]"
         }`}
       >
         <div className="flex items-start justify-between gap-3">
@@ -739,8 +755,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
           <span
             className={`inline-block text-[11px] font-medium px-2.5 py-1 rounded ${
               isEarly
-                ? 'bg-amber-100/80 text-amber-900 border border-amber-200/80'
-                : 'bg-[#f1f5f9] text-slate-600'
+                ? "bg-amber-100/80 text-amber-900 border border-amber-200/80"
+                : "bg-[#f1f5f9] text-slate-600"
             }`}
           >
             {ticket.tag}
@@ -748,9 +764,11 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-4">
-          <div className="text-xl font-bold text-slate-900">{formatINR(ticket.price)}</div>
+          <div className="text-xl font-bold text-slate-900">
+            {formatINR(ticket.price)}
+          </div>
 
-          {mode === 'overview' ? (
+          {mode === "overview" ? (
             <button
               type="button"
               onClick={() => handleQuickSelectFromOverview(ticket.id)}
@@ -770,7 +788,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
             <div className="inline-flex items-center border border-slate-900 rounded-lg overflow-hidden bg-white">
               <button
                 type="button"
-                onClick={() => updateQuantity(ticket.id, -1, ticket.maxPerOrder)}
+                onClick={() =>
+                  updateQuantity(ticket.id, -1, ticket.maxPerOrder)
+                }
                 className="px-3 py-1.5 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
                 aria-label={`Decrease quantity for ${ticket.name}`}
               >
@@ -798,7 +818,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   // ---------------------------------------------------------------------------
   // VIEW 0: EVENT OVERVIEW PAGE
   // ---------------------------------------------------------------------------
-  if (step === 'overview') {
+  if (step === "overview") {
     return (
       <div className="min-h-screen bg-white text-slate-900 font-body antialiased selection:bg-[#0f172a] selection:text-white">
         {/* Top Navbar */}
@@ -875,7 +895,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           <div className="h-5 w-24 bg-slate-200 rounded mt-3" />
                         </div>
                       ))
-                    : visibleTickets.map((ticket) => renderPassCard(ticket, 'overview'))}
+                    : visibleTickets.map((ticket) =>
+                        renderPassCard(ticket, "overview"),
+                      )}
                 </div>
               </section>
             </div>
@@ -936,7 +958,12 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                   </div>
 
                   <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
-                    Empyrean is the flagship annual cultural, sports, and management fest of the Indian Institute of Management Jammu (IIM Jammu). Held across the scenic 200-acre Jagti campus in the foothills of the Trikutas, Empyrean brings together 25,000+ footfall, 20+ flagship events, headline pronites, and college contingents from across India.
+                    Empyrean is the flagship annual cultural, sports, and
+                    management fest of the Indian Institute of Management Jammu
+                    (IIM Jammu). Held across the scenic 200-acre Jagti campus in
+                    the foothills of the Trikutas, Empyrean brings together
+                    25,000+ footfall, 20+ flagship events, headline pronites,
+                    and college contingents from across India.
                   </p>
 
                   <div className="mt-5 pt-4 border-t border-slate-100">
@@ -1060,7 +1087,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
               {statusResult && (
                 <div className="mt-5">
-                  {statusResult.status === 'verified' && (
+                  {statusResult.status === "verified" && (
                     <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-emerald-900">
@@ -1072,37 +1099,44 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         </span>
                       </div>
 
-                      {statusResult.entries && statusResult.entries.length > 0 && (
-                        <div className="pt-2 border-t border-emerald-200/70 space-y-1 text-xs text-emerald-900">
-                          {statusResult.entries.map((entry, idx) => {
-                            const matchedTicket = tickets.find(
-                              (t) => Number(t.id) === Number(entry.ticket_id)
-                            );
-                            return (
-                              <div key={idx} className="flex items-center justify-between gap-2">
-                                <span className="font-medium truncate">{entry.name}</span>
-                                <span className="text-[11px] font-semibold bg-white/80 px-2 py-0.5 rounded border border-emerald-200/70 shrink-0">
-                                  {matchedTicket?.name || `Ticket #${entry.ticket_id}`}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      {statusResult.entries &&
+                        statusResult.entries.length > 0 && (
+                          <div className="pt-2 border-t border-emerald-200/70 space-y-1 text-xs text-emerald-900">
+                            {statusResult.entries.map((entry, idx) => {
+                              const matchedTicket = tickets.find(
+                                (t) => Number(t.id) === Number(entry.ticket_id),
+                              );
+                              return (
+                                <div
+                                  key={idx}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span className="font-medium truncate">
+                                    {entry.name}
+                                  </span>
+                                  <span className="text-[11px] font-semibold bg-white/80 px-2 py-0.5 rounded border border-emerald-200/70 shrink-0">
+                                    {matchedTicket?.name ||
+                                      `Ticket #${entry.ticket_id}`}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
 
                       <p className="pt-2 border-t border-emerald-200/70 text-[11px] text-emerald-800">
-                        Didn&apos;t Receive Ticket? Reach out at{' '}
+                        Didn&apos;t Receive Ticket? Reach out at{" "}
                         <a
-                          href="mailto:founders@vesparsolutions.in"
+                          href="mailto:empyrean@iimj.ac.in"
                           className="font-semibold underline underline-offset-2 hover:text-emerald-950"
                         >
-                          founders@vesparsolutions.in
+                          empyrean@iimj.ac.in
                         </a>
                       </p>
                     </div>
                   )}
 
-                  {statusResult.status === 'unverified' && (
+                  {statusResult.status === "unverified" && (
                     <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-amber-900">
@@ -1114,38 +1148,49 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         </span>
                       </div>
 
-                      {statusResult.entries && statusResult.entries.length > 0 && (
-                        <div className="pt-2 border-t border-amber-200/70 space-y-1 text-xs text-amber-900">
-                          {statusResult.entries.map((entry, idx) => {
-                            const matchedTicket = tickets.find(
-                              (t) => Number(t.id) === Number(entry.ticket_id)
-                            );
-                            return (
-                              <div key={idx} className="flex items-center justify-between gap-2">
-                                <span className="font-medium truncate">{entry.name}</span>
-                                <span className="text-[11px] font-semibold bg-white/80 px-2 py-0.5 rounded border border-amber-200/70 shrink-0">
-                                  {matchedTicket?.name || `Ticket #${entry.ticket_id}`}
-                                </span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
+                      {statusResult.entries &&
+                        statusResult.entries.length > 0 && (
+                          <div className="pt-2 border-t border-amber-200/70 space-y-1 text-xs text-amber-900">
+                            {statusResult.entries.map((entry, idx) => {
+                              const matchedTicket = tickets.find(
+                                (t) => Number(t.id) === Number(entry.ticket_id),
+                              );
+                              return (
+                                <div
+                                  key={idx}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span className="font-medium truncate">
+                                    {entry.name}
+                                  </span>
+                                  <span className="text-[11px] font-semibold bg-white/80 px-2 py-0.5 rounded border border-amber-200/70 shrink-0">
+                                    {matchedTicket?.name ||
+                                      `Ticket #${entry.ticket_id}`}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
 
                       <p className="pt-2 border-t border-amber-200/70 text-[11px] text-amber-800 leading-relaxed">
-                        Your payment verification is currently in progress. You will receive your ticket on{' '}
-                        <span className="font-semibold">{statusResult.email}</span> as soon as we verify. Need help?{' '}
+                        Your payment verification is currently in progress. You
+                        will receive your ticket on{" "}
+                        <span className="font-semibold">
+                          {statusResult.email}
+                        </span>{" "}
+                        as soon as we verify. Need help?{" "}
                         <a
-                          href="mailto:founders@vesparsolutions.in"
+                          href="mailto:empyrean@iimj.ac.in"
                           className="font-semibold underline underline-offset-2 hover:text-amber-950"
                         >
-                          founders@vesparsolutions.in
+                          empyrean@iimj.ac.in
                         </a>
                       </p>
                     </div>
                   )}
 
-                  {statusResult.status === 'rejected' && (
+                  {statusResult.status === "rejected" && (
                     <div className="bg-red-50/80 border border-red-200 rounded-xl p-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-semibold text-red-900">
@@ -1158,41 +1203,45 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       </div>
 
                       <p className="pt-2 border-t border-red-200/70 text-xs text-red-800 leading-relaxed">
-                        Report your problems at{' '}
+                        Report your problems at{" "}
                         <a
-                          href="mailto:founders@vesparsolutions.in"
+                          href="mailto:empyrean@iimj.ac.in"
                           className="font-semibold underline underline-offset-2 hover:text-red-950"
                         >
-                          founders@vesparsolutions.in
+                          empyrean@iimj.ac.in
                         </a>
                       </p>
                     </div>
                   )}
 
-                  {statusResult.status === 'not-found' && (
+                  {statusResult.status === "not-found" && (
                     <div className="bg-[#f8fafc] border border-slate-200 rounded-xl p-4 space-y-1.5 text-xs text-slate-600">
                       <div className="font-semibold text-slate-800">
                         No Booking Found
                       </div>
                       <p className="text-[11px] text-slate-500 leading-relaxed">
-                        No booking was found for{' '}
-                        <span className="font-medium text-slate-700">{statusResult.email}</span>{' '}
-                        across verified, pending, or rejected records. Need help? Reach out at{' '}
+                        No booking was found for{" "}
+                        <span className="font-medium text-slate-700">
+                          {statusResult.email}
+                        </span>{" "}
+                        across verified, pending, or rejected records. Need
+                        help? Reach out at{" "}
                         <a
-                          href="mailto:founders@vesparsolutions.in"
+                          href="mailto:empyrean@iimj.ac.in"
                           className="font-semibold text-slate-800 underline underline-offset-2"
                         >
-                          founders@vesparsolutions.in
+                          empyrean@iimj.ac.in
                         </a>
                       </p>
                     </div>
                   )}
 
-                  {statusResult.status === 'error' && (
+                  {statusResult.status === "error" && (
                     <div className="bg-red-50 border border-red-200 rounded-xl p-3.5 flex items-start gap-2 text-xs text-red-700">
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>
-                        Unable to check status right now ({statusResult.errorMessage}).
+                        Unable to check status right now (
+                        {statusResult.errorMessage}).
                       </span>
                     </div>
                   )}
@@ -1208,8 +1257,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
   // ---------------------------------------------------------------------------
   // STEPS 1, 2, 3: TICKETS SELECTION -> ATTENDEE DETAILS -> CHECKOUT (QR + UTR)
   // ---------------------------------------------------------------------------
-  const isStep1Done = step === 'details' || step === 'checkout';
-  const isStep2Done = step === 'checkout';
+  const isStep1Done = step === "details" || step === "checkout";
+  const isStep2Done = step === "checkout";
 
   return (
     <div className="min-h-screen bg-white text-slate-900 font-body antialiased selection:bg-[#0f172a] selection:text-white flex flex-col">
@@ -1237,7 +1286,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
           </div>
 
           {/* Right Red Countdown Pill on Steps 2 & 3 */}
-          {(step === 'details' || step === 'checkout') && (
+          {(step === "details" || step === "checkout") && (
             <div className="inline-flex items-center gap-1.5 bg-[#e11d48] text-white text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-sm">
               <Clock className="w-3.5 h-3.5" />
               <span>Time Left: {formatTimer(timeLeft)}</span>
@@ -1249,7 +1298,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
       {/* Main Content Area */}
       <main
         className={`flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4 ${
-          totalCount > 0 ? 'pb-28 lg:pb-12' : 'pb-12'
+          totalCount > 0 ? "pb-28 lg:pb-12" : "pb-12"
         }`}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
@@ -1263,7 +1312,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               {/* Step 1: Tickets */}
               <button
                 type="button"
-                onClick={() => setStep('tickets')}
+                onClick={() => setStep("tickets")}
                 className="flex items-center gap-2 shrink-0 cursor-pointer focus:outline-none"
               >
                 {isStep1Done ? (
@@ -1275,7 +1324,13 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                     1
                   </span>
                 )}
-                <span className={step === 'tickets' ? 'font-semibold text-slate-900' : 'text-slate-600 font-medium'}>
+                <span
+                  className={
+                    step === "tickets"
+                      ? "font-semibold text-slate-900"
+                      : "text-slate-600 font-medium"
+                  }
+                >
                   Tickets
                 </span>
               </button>
@@ -1286,12 +1341,15 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  if (totalCount > 0 && (step === 'checkout' || step === 'details')) {
-                    setStep('details');
+                  if (
+                    totalCount > 0 &&
+                    (step === "checkout" || step === "details")
+                  ) {
+                    setStep("details");
                   }
                 }}
                 className={`flex items-center gap-2 shrink-0 focus:outline-none ${
-                  step === 'checkout' ? 'cursor-pointer' : 'cursor-default'
+                  step === "checkout" ? "cursor-pointer" : "cursor-default"
                 }`}
               >
                 {isStep2Done ? (
@@ -1301,9 +1359,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 ) : (
                   <span
                     className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                      step === 'details'
-                        ? 'bg-[#0f172a] text-white'
-                        : 'bg-slate-200 text-slate-500'
+                      step === "details"
+                        ? "bg-[#0f172a] text-white"
+                        : "bg-slate-200 text-slate-500"
                     }`}
                   >
                     2
@@ -1311,9 +1369,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 )}
                 <span
                   className={
-                    step === 'details'
-                      ? 'font-semibold text-slate-900'
-                      : 'text-slate-500 font-medium'
+                    step === "details"
+                      ? "font-semibold text-slate-900"
+                      : "text-slate-500 font-medium"
                   }
                 >
                   Attendee Details
@@ -1326,18 +1384,18 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <span
                   className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                    step === 'checkout'
-                      ? 'bg-[#0f172a] text-white'
-                      : 'bg-slate-200 text-slate-500'
+                    step === "checkout"
+                      ? "bg-[#0f172a] text-white"
+                      : "bg-slate-200 text-slate-500"
                   }`}
                 >
                   3
                 </span>
                 <span
                   className={
-                    step === 'checkout'
-                      ? 'font-semibold text-slate-900'
-                      : 'text-slate-500 font-medium'
+                    step === "checkout"
+                      ? "font-semibold text-slate-900"
+                      : "text-slate-500 font-medium"
                   }
                 >
                   Checkout
@@ -1346,7 +1404,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
             </nav>
 
             {/* STEP 1 BODY: TICKETS LIST */}
-            {step === 'tickets' && (
+            {step === "tickets" && (
               <div className="space-y-4">
                 {ticketsLoading
                   ? Array.from({ length: 4 }).map((_, idx) => (
@@ -1359,12 +1417,14 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         <div className="h-5 w-24 bg-slate-200 rounded mt-3" />
                       </div>
                     ))
-                  : visibleTickets.map((ticket) => renderPassCard(ticket, 'selector'))}
+                  : visibleTickets.map((ticket) =>
+                      renderPassCard(ticket, "selector"),
+                    )}
               </div>
             )}
 
             {/* STEP 2 BODY: ATTENDEE DETAILS (Without Course & Academic Year) */}
-            {step === 'details' && (
+            {step === "details" && (
               <div className="space-y-4">
                 {validationError && (
                   <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm font-medium">
@@ -1375,21 +1435,21 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 {attendeeSlots.map((slot, index) => {
                   const isOpen = expandedAccordions[slot.key] ?? index === 0;
                   const data = attendeeForms[slot.key] || {
-                    fullName: '',
-                    email: '',
-                    phone: '',
-                    college: '',
-                    aadhar: '',
-                    partnerName: '',
-                    partnerEmail: '',
-                    guest2Name: '',
-                    guest3Name: '',
-                    guest4Name: '',
-                    guest5Name: '',
+                    fullName: "",
+                    email: "",
+                    phone: "",
+                    college: "",
+                    aadhar: "",
+                    partnerName: "",
+                    partnerEmail: "",
+                    guest2Name: "",
+                    guest3Name: "",
+                    guest4Name: "",
+                    guest5Name: "",
                   };
 
-                  const isCouple = slot.kind === 'couple';
-                  const isGroupBundle = slot.kind === 'group-bundle';
+                  const isCouple = slot.kind === "couple";
+                  const isGroupBundle = slot.kind === "group-bundle";
 
                   return (
                     <div
@@ -1409,7 +1469,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           className="flex items-center gap-2 text-left cursor-pointer focus:outline-none"
                         >
                           <span className="text-sm font-bold text-slate-800">
-                            {slot.ticketName} ({slot.instanceIndex} of {slot.totalOfType})
+                            {slot.ticketName} ({slot.instanceIndex} of{" "}
+                            {slot.totalOfType})
                           </span>
                           {slot.passesPerUnit > 1 && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-semibold">
@@ -1455,17 +1516,21 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           <div>
                             <label className="block text-xs font-medium text-slate-700 mb-1.5">
                               {isCouple
-                                ? 'Guest 1 Full Name (Male Entry)'
+                                ? "Guest 1 Full Name (Male Entry)"
                                 : isGroupBundle
-                                ? 'Primary Delegate / Group Lead Name (Ticket 1 of 5)'
-                                : 'Full Name'}
+                                  ? "Primary Delegate / Group Lead Name (Ticket 1 of 5)"
+                                  : "Full Name"}
                               <span className="text-red-500">*</span>
                             </label>
                             <input
                               type="text"
                               value={data.fullName}
                               onChange={(e) =>
-                                handleAttendeeFieldChange(slot.key, 'fullName', e.target.value)
+                                handleAttendeeFieldChange(
+                                  slot.key,
+                                  "fullName",
+                                  e.target.value,
+                                )
                               }
                               placeholder="Enter full name"
                               className="w-full h-10 px-3.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none transition-colors"
@@ -1475,7 +1540,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                                Email Address<span className="text-red-500">*</span>
+                                Email Address
+                                <span className="text-red-500">*</span>
                               </label>
                               {(() => {
                                 const emailErr =
@@ -1488,13 +1554,17 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                       type="email"
                                       value={data.email}
                                       onChange={(e) =>
-                                        handleAttendeeFieldChange(slot.key, 'email', e.target.value)
+                                        handleAttendeeFieldChange(
+                                          slot.key,
+                                          "email",
+                                          e.target.value,
+                                        )
                                       }
                                       placeholder="name@college.edu"
                                       className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors ${
                                         emailErr
-                                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                          : 'border-slate-300 focus:border-slate-900'
+                                          ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                                          : "border-slate-300 focus:border-slate-900"
                                       }`}
                                     />
                                     {emailErr && (
@@ -1509,7 +1579,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                             </div>
                             <div>
                               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                                Mobile Number<span className="text-red-500">*</span>
+                                Mobile Number
+                                <span className="text-red-500">*</span>
                               </label>
                               {(() => {
                                 const phoneErr =
@@ -1523,13 +1594,17 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                       inputMode="numeric"
                                       value={data.phone}
                                       onChange={(e) =>
-                                        handleAttendeeFieldChange(slot.key, 'phone', e.target.value)
+                                        handleAttendeeFieldChange(
+                                          slot.key,
+                                          "phone",
+                                          e.target.value,
+                                        )
                                       }
                                       placeholder="10-digit mobile number"
                                       className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors ${
                                         phoneErr
-                                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                          : 'border-slate-300 focus:border-slate-900'
+                                          ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                                          : "border-slate-300 focus:border-slate-900"
                                       }`}
                                     />
                                     {phoneErr && (
@@ -1547,13 +1622,18 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                                College / University Name<span className="text-red-500">*</span>
+                                College / University Name
+                                <span className="text-red-500">*</span>
                               </label>
                               <input
                                 type="text"
                                 value={data.college}
                                 onChange={(e) =>
-                                  handleAttendeeFieldChange(slot.key, 'college', e.target.value)
+                                  handleAttendeeFieldChange(
+                                    slot.key,
+                                    "college",
+                                    e.target.value,
+                                  )
                                 }
                                 placeholder="e.g. IIM Jammu, IIT Jammu, JU"
                                 className="w-full h-10 px-3.5 rounded-lg border border-slate-300 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none transition-colors"
@@ -1561,7 +1641,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                             </div>
                             <div>
                               <label className="block text-xs font-medium text-slate-700 mb-1.5">
-                                Aadhar Number<span className="text-red-500">*</span>
+                                Aadhar Number
+                                <span className="text-red-500">*</span>
                               </label>
                               {(() => {
                                 const aadharErr =
@@ -1575,13 +1656,17 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                       inputMode="numeric"
                                       value={data.aadhar}
                                       onChange={(e) =>
-                                        handleAttendeeFieldChange(slot.key, 'aadhar', e.target.value)
+                                        handleAttendeeFieldChange(
+                                          slot.key,
+                                          "aadhar",
+                                          e.target.value,
+                                        )
                                       }
                                       placeholder="12-digit Aadhar number"
                                       className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors tabular-nums ${
                                         aadharErr
-                                          ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                          : 'border-slate-300 focus:border-slate-900'
+                                          ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                                          : "border-slate-300 focus:border-slate-900"
                                       }`}
                                     />
                                     {aadharErr && (
@@ -1606,12 +1691,12 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                 </label>
                                 <input
                                   type="text"
-                                  value={data.partnerName || ''}
+                                  value={data.partnerName || ""}
                                   onChange={(e) =>
                                     handleAttendeeFieldChange(
                                       slot.key,
-                                      'partnerName',
-                                      e.target.value
+                                      "partnerName",
+                                      e.target.value,
                                     )
                                   }
                                   placeholder="Enter partner full name"
@@ -1623,26 +1708,27 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                   Guest 2 Email (Optional)
                                 </label>
                                 {(() => {
-                                  const partnerEmailErr = data.partnerEmail?.trim()
-                                    ? validateEmailWithAt(data.partnerEmail)
-                                    : null;
+                                  const partnerEmailErr =
+                                    data.partnerEmail?.trim()
+                                      ? validateEmailWithAt(data.partnerEmail)
+                                      : null;
                                   return (
                                     <>
                                       <input
                                         type="email"
-                                        value={data.partnerEmail || ''}
+                                        value={data.partnerEmail || ""}
                                         onChange={(e) =>
                                           handleAttendeeFieldChange(
                                             slot.key,
-                                            'partnerEmail',
-                                            e.target.value
+                                            "partnerEmail",
+                                            e.target.value,
                                           )
                                         }
                                         placeholder="partner@college.edu"
                                         className={`w-full h-10 px-3.5 rounded-lg border text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition-colors ${
                                           partnerEmailErr
-                                            ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                            : 'border-slate-300 focus:border-slate-900'
+                                            ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                                            : "border-slate-300 focus:border-slate-900"
                                         }`}
                                       />
                                       {partnerEmailErr && (
@@ -1662,41 +1748,58 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           {isGroupBundle && (
                             <div className="pt-3 border-t border-slate-100 space-y-2.5">
                               <p className="text-xs font-semibold text-slate-700">
-                                Additional Group Members (Tickets 2 – 5 of this bundle)
+                                Additional Group Members (Tickets 2 – 5 of this
+                                bundle)
                               </p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <input
                                   type="text"
-                                  value={data.guest2Name || ''}
+                                  value={data.guest2Name || ""}
                                   onChange={(e) =>
-                                    handleAttendeeFieldChange(slot.key, 'guest2Name', e.target.value)
+                                    handleAttendeeFieldChange(
+                                      slot.key,
+                                      "guest2Name",
+                                      e.target.value,
+                                    )
                                   }
                                   placeholder="Ticket 2 Delegate Name"
                                   className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none"
                                 />
                                 <input
                                   type="text"
-                                  value={data.guest3Name || ''}
+                                  value={data.guest3Name || ""}
                                   onChange={(e) =>
-                                    handleAttendeeFieldChange(slot.key, 'guest3Name', e.target.value)
+                                    handleAttendeeFieldChange(
+                                      slot.key,
+                                      "guest3Name",
+                                      e.target.value,
+                                    )
                                   }
                                   placeholder="Ticket 3 Delegate Name"
                                   className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none"
                                 />
                                 <input
                                   type="text"
-                                  value={data.guest4Name || ''}
+                                  value={data.guest4Name || ""}
                                   onChange={(e) =>
-                                    handleAttendeeFieldChange(slot.key, 'guest4Name', e.target.value)
+                                    handleAttendeeFieldChange(
+                                      slot.key,
+                                      "guest4Name",
+                                      e.target.value,
+                                    )
                                   }
                                   placeholder="Ticket 4 Delegate Name"
                                   className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none"
                                 />
                                 <input
                                   type="text"
-                                  value={data.guest5Name || ''}
+                                  value={data.guest5Name || ""}
                                   onChange={(e) =>
-                                    handleAttendeeFieldChange(slot.key, 'guest5Name', e.target.value)
+                                    handleAttendeeFieldChange(
+                                      slot.key,
+                                      "guest5Name",
+                                      e.target.value,
+                                    )
                                   }
                                   placeholder="Ticket 5 Delegate Name (FREE)"
                                   className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none"
@@ -1714,7 +1817,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
                   <div className="flex items-center justify-between gap-4">
                     <div className="text-xs sm:text-sm text-slate-800">
-                      <span className="font-bold">Buyer Details</span>{' '}
+                      <span className="font-bold">Buyer Details</span>{" "}
                       <span className="text-slate-500 text-xs">
                         (Invoice/Receipt will be sent to the below details)
                       </span>
@@ -1726,12 +1829,12 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       aria-checked={customBuyerEnabled}
                       onClick={() => setCustomBuyerEnabled(!customBuyerEnabled)}
                       className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                        customBuyerEnabled ? 'bg-[#0f172a]' : 'bg-slate-200'
+                        customBuyerEnabled ? "bg-[#0f172a]" : "bg-slate-200"
                       }`}
                     >
                       <span
                         className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                          customBuyerEnabled ? 'translate-x-4' : 'translate-x-0'
+                          customBuyerEnabled ? "translate-x-4" : "translate-x-0"
                         }`}
                       />
                     </button>
@@ -1747,7 +1850,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                           type="text"
                           value={buyerDetails.fullName}
                           onChange={(e) =>
-                            setBuyerDetails((p) => ({ ...p, fullName: e.target.value }))
+                            setBuyerDetails((p) => ({
+                              ...p,
+                              fullName: e.target.value,
+                            }))
                           }
                           placeholder="Full Name"
                           className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs sm:text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
@@ -1769,13 +1875,16 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                 value={buyerDetails.email}
                                 onChange={(e) => {
                                   setValidationError(null);
-                                  setBuyerDetails((p) => ({ ...p, email: e.target.value }));
+                                  setBuyerDetails((p) => ({
+                                    ...p,
+                                    email: e.target.value,
+                                  }));
                                 }}
                                 placeholder="Email Address"
                                 className={`w-full h-9 px-3 rounded-lg border text-xs sm:text-sm text-slate-900 focus:outline-none ${
                                   buyerEmailErr
-                                    ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                    : 'border-slate-300 focus:border-slate-900'
+                                    ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                                    : "border-slate-300 focus:border-slate-900"
                                 }`}
                               />
                               {buyerEmailErr && (
@@ -1804,13 +1913,16 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                                 value={buyerDetails.phone}
                                 onChange={(e) => {
                                   setValidationError(null);
-                                  setBuyerDetails((p) => ({ ...p, phone: e.target.value }));
+                                  setBuyerDetails((p) => ({
+                                    ...p,
+                                    phone: e.target.value,
+                                  }));
                                 }}
                                 placeholder="10-digit mobile number"
                                 className={`w-full h-9 px-3 rounded-lg border text-xs sm:text-sm text-slate-900 focus:outline-none ${
                                   buyerPhoneErr
-                                    ? 'border-red-400 bg-red-50/30 focus:border-red-500'
-                                    : 'border-slate-300 focus:border-slate-900'
+                                    ? "border-red-400 bg-red-50/30 focus:border-red-500"
+                                    : "border-slate-300 focus:border-slate-900"
                                 }`}
                               />
                               {buyerPhoneErr && (
@@ -1830,7 +1942,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
             )}
 
             {/* STEP 3 BODY: SINGLE UPI QR PAYMENT + UTR REFERENCE SUBMISSION */}
-            {step === 'checkout' && (
+            {step === "checkout" && (
               <div className="space-y-4">
                 <h2 className="text-base font-bold text-slate-900">
                   Scan &amp; Pay via UPI QR
@@ -1866,21 +1978,38 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       </div>
 
                       <ol className="text-xs sm:text-[13px] text-slate-600 space-y-1.5 text-left list-decimal list-inside leading-relaxed">
-                        <li>Open Google Pay, PhonePe, Paytm, or any UPI app.</li>
                         <li>
-                          Scan this QR code and transfer exactly{' '}
-                          <span className="font-semibold text-slate-900">{formatINR(subTotal)}</span>.
+                          Open Google Pay, PhonePe, Paytm, or any UPI app.
                         </li>
                         <li>
-                          Enter your <span className="font-semibold text-slate-900">UTR / Reference Number</span> below to submit for verification.
+                          Scan this QR code and transfer exactly{" "}
+                          <span className="font-semibold text-slate-900">
+                            {formatINR(subTotal)}
+                          </span>
+                          .
+                        </li>
+                        <li>
+                          Enter your{" "}
+                          <span className="font-semibold text-slate-900">
+                            UTR / Reference Number
+                          </span>{" "}
+                          below to submit for verification.
                         </li>
                       </ol>
 
                       <div className="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-semibold text-slate-500">
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">GPay</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">PhonePe</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">Paytm</span>
-                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">BHIM UPI</span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          GPay
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          PhonePe
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          Paytm
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          BHIM UPI
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1891,7 +2020,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       htmlFor="utr-reference-input"
                       className="block text-xs sm:text-sm font-semibold text-slate-800 mb-1.5"
                     >
-                      UTR / Transaction Reference Number<span className="text-red-500">*</span>
+                      UTR / Transaction Reference Number
+                      <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="utr-reference-input"
@@ -1904,15 +2034,18 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       placeholder="Enter 12-digit UTR / Reference Number (e.g. 432910485921)"
                       className={`w-full h-11 px-3.5 rounded-lg border text-sm font-mono tracking-wide text-slate-900 placeholder:font-body placeholder:tracking-normal placeholder-slate-400 focus:outline-none transition-colors ${
                         utrError
-                          ? 'border-red-400 bg-red-50/40 focus:border-red-600'
-                          : 'border-slate-300 focus:border-slate-900'
+                          ? "border-red-400 bg-red-50/40 focus:border-red-600"
+                          : "border-slate-300 focus:border-slate-900"
                       }`}
                     />
                     {utrError ? (
-                      <p className="mt-1.5 text-xs font-medium text-red-600">{utrError}</p>
+                      <p className="mt-1.5 text-xs font-medium text-red-600">
+                        {utrError}
+                      </p>
                     ) : (
                       <p className="mt-1.5 text-[11px] text-slate-500">
-                        You can find the 12-digit UTR / UPI Ref ID in your UPI payment receipt.
+                        You can find the 12-digit UTR / UPI Ref ID in your UPI
+                        payment receipt.
                       </p>
                     )}
                   </div>
@@ -1922,7 +2055,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 <div className="bg-[#f1f5f9] rounded-xl px-4 py-3 flex items-center justify-center gap-2 text-xs font-medium text-slate-700">
                   <Info className="w-4 h-4 text-slate-800 shrink-0" />
                   <span>
-                    Empyrean does not collect UPI PINs, banking passwords, card details, or OTPs.
+                    Empyrean does not collect UPI PINs, banking passwords, card
+                    details, or OTPs.
                   </span>
                 </div>
               </div>
@@ -1937,7 +2071,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 <div className="bg-white rounded-xl p-6 text-center border border-slate-100">
                   <ShoppingCart className="w-10 h-10 text-slate-400 mx-auto mb-3 stroke-[1.5]" />
                   <p className="text-xs text-slate-500 leading-relaxed max-w-[230px] mx-auto">
-                    You haven&apos;t selected any ticket. Select a ticket to see the ticket summary.
+                    You haven&apos;t selected any ticket. Select a ticket to see
+                    the ticket summary.
                   </p>
                 </div>
               ) : (
@@ -1948,7 +2083,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                       Cart Summary
                     </h3>
                     <span className="text-[11px] font-medium text-slate-400">
-                      {totalPassesCount} Pass{totalPassesCount > 1 ? 'es' : ''}
+                      {totalPassesCount} Pass{totalPassesCount > 1 ? "es" : ""}
                     </span>
                   </div>
 
@@ -1959,7 +2094,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                         className="flex items-start justify-between gap-3 text-xs sm:text-[13px] text-slate-800"
                       >
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium text-slate-800">{item.name}</span>
+                          <span className="font-medium text-slate-800">
+                            {item.name}
+                          </span>
                           <span className="px-2 py-0.5 rounded-full bg-[#0f172a] text-white text-[10px] font-semibold leading-none">
                             x{item.qty}
                           </span>
@@ -1986,22 +2123,22 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               )}
 
               {/* Step Action Button */}
-              {step === 'tickets' && (
+              {step === "tickets" && (
                 <button
                   type="button"
                   disabled={totalCount === 0}
                   onClick={handleProceedFromTickets}
                   className={`w-full mt-4 py-3 rounded-lg font-semibold text-sm transition-colors ${
                     totalCount === 0
-                      ? 'bg-[#52525b] text-white/90 cursor-not-allowed'
-                      : 'bg-[#0f172a] hover:bg-black text-white cursor-pointer shadow-sm'
+                      ? "bg-[#52525b] text-white/90 cursor-not-allowed"
+                      : "bg-[#0f172a] hover:bg-black text-white cursor-pointer shadow-sm"
                   }`}
                 >
                   Proceed
                 </button>
               )}
 
-              {step === 'details' && (
+              {step === "details" && (
                 <>
                   {validationError && (
                     <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium leading-relaxed">
@@ -2018,7 +2155,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 </>
               )}
 
-              {step === 'checkout' && (
+              {step === "checkout" && (
                 <>
                   <button
                     type="button"
@@ -2037,15 +2174,16 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                   </button>
 
                   <p className="mt-3 text-[11px] leading-relaxed text-slate-500 text-center">
-                    By clicking Submit UTR &amp; Complete Booking, you acknowledge that you have read our{' '}
+                    By clicking Submit UTR &amp; Complete Booking, you
+                    acknowledge that you have read our{" "}
                     <button
                       type="button"
                       onClick={onOpenPrivacyPolicy}
                       className="text-blue-600 hover:underline cursor-pointer font-medium"
                     >
                       Privacy Policy
-                    </button>{' '}
-                    and agree to the{' '}
+                    </button>{" "}
+                    and agree to the{" "}
                     <button
                       type="button"
                       onClick={onOpenTerms}
@@ -2053,7 +2191,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                     >
                       Terms of Service
                     </button>
-                    . You authorise IIM Jammu (Empyrean Organising Team) and Vespar Solutions to verify your UTR and issue your festival passes.
+                    . You authorise IIM Jammu (Empyrean Organising Team) and
+                    Vespar Solutions to verify your UTR and issue your festival
+                    passes.
                   </p>
                 </>
               )}
@@ -2073,14 +2213,14 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
         <div
           className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white border-t border-slate-200 shadow-[0_-6px_24px_rgba(15,23,42,0.08)] px-4 py-3 animate-fadeIn"
           style={{
-            paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
+            paddingBottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))",
           }}
         >
           <div className="max-w-[1160px] mx-auto flex items-center justify-between gap-4">
             <div className="min-w-0">
               <div className="text-xl font-bold text-slate-900 leading-tight tracking-tight">
                 {formatINR(subTotal)}
-                {step === 'details' ? '*' : ''}
+                {step === "details" ? "*" : ""}
               </div>
               <button
                 type="button"
@@ -2093,18 +2233,18 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
 
             <button
               type="button"
-              disabled={step === 'checkout' && isSubmitting}
+              disabled={step === "checkout" && isSubmitting}
               onClick={() => {
                 setMobileSummaryOpen(false);
-                if (step === 'tickets') handleProceedFromTickets();
-                else if (step === 'details') handleProceedToCheckout();
-                else if (step === 'checkout') handleSubmitUtrPayment();
+                if (step === "tickets") handleProceedFromTickets();
+                else if (step === "details") handleProceedToCheckout();
+                else if (step === "checkout") handleSubmitUtrPayment();
               }}
               className="px-7 py-2.5 rounded-lg bg-black hover:bg-slate-900 disabled:bg-slate-600 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0 inline-flex items-center justify-center gap-2"
             >
-              {step === 'tickets' && <span>Proceed</span>}
-              {step === 'details' && <span>Checkout</span>}
-              {step === 'checkout' &&
+              {step === "tickets" && <span>Proceed</span>}
+              {step === "details" && <span>Checkout</span>}
+              {step === "checkout" &&
                 (isSubmitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -2132,7 +2272,7 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
           <div
             className="w-full bg-white rounded-t-2xl p-5 sm:p-6 shadow-2xl border-t border-slate-100 max-h-[82vh] overflow-y-auto"
             style={{
-              paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom, 0px))',
+              paddingBottom: "max(1.25rem, env(safe-area-inset-bottom, 0px))",
             }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -2145,7 +2285,8 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                   Cart Summary
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {totalPassesCount} Pass{totalPassesCount > 1 ? 'es' : ''} Selected
+                  {totalPassesCount} Pass{totalPassesCount > 1 ? "es" : ""}{" "}
+                  Selected
                 </p>
               </div>
               <button
@@ -2165,7 +2306,9 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                   className="flex items-start justify-between gap-3 text-sm text-slate-800"
                 >
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium text-slate-800">{item.name}</span>
+                    <span className="font-medium text-slate-800">
+                      {item.name}
+                    </span>
                     <span className="px-2 py-0.5 rounded-full bg-[#0f172a] text-white text-[10px] font-semibold leading-none">
                       x{item.qty}
                     </span>
@@ -2188,28 +2331,28 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
               <span>Total</span>
               <span>
                 {formatINR(subTotal)}
-                {step === 'details' ? '*' : ''}
+                {step === "details" ? "*" : ""}
               </span>
             </div>
 
             <button
               type="button"
-              disabled={step === 'checkout' && isSubmitting}
+              disabled={step === "checkout" && isSubmitting}
               onClick={() => {
                 setMobileSummaryOpen(false);
-                if (step === 'tickets') handleProceedFromTickets();
-                else if (step === 'details') handleProceedToCheckout();
-                else if (step === 'checkout') handleSubmitUtrPayment();
+                if (step === "tickets") handleProceedFromTickets();
+                else if (step === "details") handleProceedToCheckout();
+                else if (step === "checkout") handleSubmitUtrPayment();
               }}
               className="w-full mt-5 py-3 rounded-lg bg-black hover:bg-slate-900 disabled:bg-slate-600 text-white text-sm font-semibold transition-colors cursor-pointer"
             >
-              {step === 'tickets'
-                ? 'Proceed'
-                : step === 'details'
-                ? 'Checkout'
-                : isSubmitting
-                ? 'Submitting...'
-                : 'Submit UTR & Complete Booking'}
+              {step === "tickets"
+                ? "Proceed"
+                : step === "details"
+                  ? "Checkout"
+                  : isSubmitting
+                    ? "Submitting..."
+                    : "Submit UTR & Complete Booking"}
             </button>
           </div>
         </div>
@@ -2240,7 +2383,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
             <div className="relative flex items-center justify-center mx-auto w-20 h-20 mb-5">
               <span
                 className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping"
-                style={{ animationIterationCount: 2, animationDuration: '1.2s' }}
+                style={{
+                  animationIterationCount: 2,
+                  animationDuration: "1.2s",
+                }}
                 aria-hidden="true"
               />
               <svg
@@ -2249,8 +2395,18 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
                 viewBox="0 0 52 52"
                 aria-hidden="true"
               >
-                <circle className="rzp-checkmark-circle" cx="26" cy="26" r="24" fill="none" />
-                <path className="rzp-checkmark-check" fill="none" d="M15 27l7 7 15-16" />
+                <circle
+                  className="rzp-checkmark-circle"
+                  cx="26"
+                  cy="26"
+                  r="24"
+                  fill="none"
+                />
+                <path
+                  className="rzp-checkmark-check"
+                  fill="none"
+                  d="M15 27l7 7 15-16"
+                />
               </svg>
             </div>
 
@@ -2262,10 +2418,10 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
             </h2>
 
             <p className="mt-2.5 text-sm text-slate-600 leading-relaxed">
-              You will receive your ticket on{' '}
+              You will receive your ticket on{" "}
               <span className="font-semibold text-slate-900 break-all">
                 {confirmationEmail}
-              </span>{' '}
+              </span>{" "}
               as soon as we verify.
             </p>
 
@@ -2273,15 +2429,21 @@ export const TicketsPage: React.FC<TicketsPageProps> = ({
             <div className="mt-5 bg-[#f8fafc] border border-slate-200/80 rounded-xl p-4 text-left space-y-2 text-xs">
               <div className="flex items-center justify-between text-slate-500">
                 <span>Reference ID</span>
-                <span className="font-mono font-semibold text-slate-800">{bookingRefId}</span>
+                <span className="font-mono font-semibold text-slate-800">
+                  {bookingRefId}
+                </span>
               </div>
               <div className="flex items-center justify-between text-slate-500">
                 <span>UTR Submitted</span>
-                <span className="font-mono font-semibold text-slate-800">{utrNumber.trim()}</span>
+                <span className="font-mono font-semibold text-slate-800">
+                  {utrNumber.trim()}
+                </span>
               </div>
               <div className="flex items-center justify-between text-slate-500 pt-1.5 border-t border-slate-200/80">
                 <span>Total Amount</span>
-                <span className="font-bold text-slate-900 text-sm">{formatINR(subTotal)}</span>
+                <span className="font-bold text-slate-900 text-sm">
+                  {formatINR(subTotal)}
+                </span>
               </div>
             </div>
 
