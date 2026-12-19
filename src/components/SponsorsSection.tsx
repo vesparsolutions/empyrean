@@ -91,6 +91,13 @@ export const SPONSORS_LIST: SponsorLogoItem[] = [
     category: 'Dining & Hospitality Partner',
     logoClassName: 'h-10 sm:h-12 md:h-14 max-w-[160px] sm:max-w-[190px] md:max-w-[215px] rounded-md',
   },
+  {
+    id: 'atithi-devo',
+    name: 'Atithi Devo',
+    logo: '/sponsors/atithi-devo.webp',
+    category: 'Official Travel Partner',
+    logoClassName: 'h-10 sm:h-12 md:h-14 max-w-[160px] sm:max-w-[190px] md:max-w-[215px] rounded-md',
+  },
 ];
 
 export const SponsorsSection: React.FC<SponsorsSectionProps> = ({

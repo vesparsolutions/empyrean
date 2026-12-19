@@ -121,6 +121,16 @@ export const PARTNERS_DATA: PartnerItem[] = [
       'Located at Alfresco Jammu, Jagti Road, Opposite IIT Jammu, Jagti, Nagrota, NH 44, Jammu and Kashmir, Alfresco Jagti delights students, visiting delegations, and festival guests with flavorful Indian and Chinese dishes throughout Empyrean 2026.',
     logoClassName: 'max-h-24 sm:max-h-28 md:max-h-32 max-w-[90%] rounded-lg',
   },
+  {
+    id: 'atithi-devo',
+    name: 'Atithi Devo',
+    logo: '/sponsors/atithi-devo.webp',
+    lead: 'Official Travel Partner — curating seamless journeys across Jammu, Kashmir, and Ladakh.',
+    description:
+      'Based in Talab Tillo, Jammu with regional offices in Srinagar and Leh, Atithi Devo Tour & Travels delivers trusted holiday packages, car and coach rentals, hotel bookings, flight reservations, and sightseeing tours inspired by traditional Indian hospitality.',
+    website: 'https://atithidevo.com',
+    logoClassName: 'max-h-22 sm:max-h-26 md:max-h-30 max-w-[88%] rounded-lg',
+  },
 ];
 
 interface PartnersPageProps {
